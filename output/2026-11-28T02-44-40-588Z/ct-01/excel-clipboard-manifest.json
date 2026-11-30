@@ -1,0 +1,52 @@
+{
+    "label":  "excel",
+    "formats":  [
+                    "EnhancedMetafile",
+                    "MetaFilePict",
+                    "System.Drawing.Bitmap",
+                    "Bitmap",
+                    "Biff12",
+                    "Biff8",
+                    "Biff5",
+                    "SymbolicLink",
+                    "DataInterchangeFormat",
+                    "XML Spreadsheet",
+                    "HTML Format",
+                    "System.String",
+                    "UnicodeText",
+                    "Text",
+                    "Csv",
+                    "Hyperlink",
+                    "Rich Text Format",
+                    "Embed Source",
+                    "Object Descriptor",
+                    "Link Source",
+                    "Link Source Descriptor",
+                    "Link",
+                    "Format129",
+                    "ExcludeClipboardContentFromMonitorProcessing"
+                ],
+    "capturedAt":  "2026-11-28T02:44:48.7065140Z",
+    "files":  {
+                  "excel-clipboard.html":  {
+                                               "redacted":  false,
+                                               "format":  "HTML Format",
+                                               "length":  73717
+                                           },
+                  "excel-clipboard-text.txt":  {
+                                                   "redacted":  false,
+                                                   "format":  "Text",
+                                                   "length":  9696
+                                               },
+                  "excel-clipboard.txt":  {
+                                              "redacted":  false,
+                                              "format":  "UnicodeText",
+                                              "length":  9696
+                                          },
+                  "excel-clipboard.csv":  {
+                                              "redacted":  false,
+                                              "format":  "Csv",
+                                              "length":  9701
+                                          }
+              }
+}

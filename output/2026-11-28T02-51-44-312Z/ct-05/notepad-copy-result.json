@@ -1,0 +1,39 @@
+{
+  "ok": false,
+  "status": 0,
+  "stdout": "COPIED_NOTEPAD_TEXT\r\n",
+  "stderr": "",
+  "error": null,
+  "code": "NOTEPAD_CLIPBOARD_MISMATCH",
+  "captured": {
+    "ok": true,
+    "status": 0,
+    "stdout": "{     \"label\":  \"notepad\",     \"formats\":  [                     \"System.String\",                     \"UnicodeText\",                     \"Text\"                 ],     \"capturedAt\":  \"2026-11-28T02:57:32.4150055Z\",     \"files\":  {                   \"notepad-clipboard.txt\":  {                                                 \"redacted\":  false,                                                 \"format\":  \"UnicodeText\",                                                 \"length\":  101                                             },                   \"notepad-clipboard-text.txt\":  {                                                      \"redacted\":  false,                                                      \"format\":  \"Text\",                                                      \"length\":  101                                                  }               } }\r\n",
+    "stderr": "",
+    "error": null,
+    "manifest": {
+      "label": "notepad",
+      "formats": [
+        "System.String",
+        "UnicodeText",
+        "Text"
+      ],
+      "capturedAt": "2026-11-28T02:57:32.4150055Z",
+      "files": {
+        "notepad-clipboard.txt": {
+          "redacted": false,
+          "format": "UnicodeText",
+          "length": 101
+        },
+        "notepad-clipboard-text.txt": {
+          "redacted": false,
+          "format": "Text",
+          "length": 101
+        }
+      }
+    }
+  },
+  "source": "Bloco de Notas",
+  "sourceFile": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-51-44-312Z\\ct-05\\notepad-source.txt",
+  "expectedText": "Bom dia, cara eu ajustei o editor e subi pra hom testa pra min por favor e ve se ficou certo, Hes 22/10/2026  jeito que eu arrumei aindanão e o jeito que precisa e me fala\r\nBom dia, cara eu ajustei o editor e subi pra hom testa pra min por favor e ve se ficou certo, Hes 22/10/2026  jeito que eu arrumei aindanão e o jeito que precisa e me fala\r\nBom dia, cara eu ajustei o editor e subi pra hom testa pra min por favor e ve se ficou certo, Hes 22/10/2026  jeito que eu arrumei aindanão e o jeito que precisa e me fala\r\nBom dia, cara eu ajustei o editor e subi pra hom testa pra min por favor e ve se ficou certo, Hes 22/10/2026  jeito que eu arrumei aindanão e o jeito que precisa e me fala\r\nBom dia, cara eu ajustei o editor e subi pra hom testa pra min por favor e ve se ficou certo, Hes 22/10/2026  jeito que eu arrumei aindanão e o jeito que precisa e me fala"
+}

@@ -1,0 +1,63 @@
+{
+  "id": "CT-01",
+  "name": "Excel direto",
+  "process": "202304017207",
+  "url": "http://localhost:4200/processo/59520/202304017207",
+  "startedAt": "2026-11-28T02:55:40.520Z",
+  "status": "Inconclusivo",
+  "checks": [
+    {
+      "id": "initial-empty",
+      "status": "Aprovado"
+    },
+    {
+      "id": "excel-clipboard-content",
+      "status": "Aprovado"
+    },
+    {
+      "id": "excel-table-count",
+      "status": "Aprovado"
+    },
+    {
+      "id": "excel-native-tables-exist",
+      "status": "Aprovado"
+    },
+    {
+      "id": "excel-grid-0",
+      "status": "Aprovado"
+    },
+    {
+      "id": "excel-reference-44x19",
+      "status": "Aprovado"
+    }
+  ],
+  "errors": [
+    {
+      "category": "automacao",
+      "stage": "scenario",
+      "message": "page.evaluate: Error: TINYMCE_NOT_READY\n    at eval (eval at evaluate (:368:30), <anonymous>:3:24)\n    at UtilityScript.evaluate (<anonymous>:370:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)"
+    }
+  ],
+  "pending": [],
+  "sources": [
+    {
+      "kind": "excel",
+      "ok": true,
+      "code": null
+    }
+  ],
+  "directory": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-55-37-393Z\\ct-01",
+  "recording": {
+    "startedAt": "2026-11-28T02:55:40.556Z",
+    "finishedAt": "2026-11-28T02:56:03.980Z",
+    "method": "Chromium Page.startScreencast",
+    "masks": false,
+    "scope": "aba local real; a captura dos aplicativos desktop depende de permissão do Windows",
+    "encoded": true,
+    "error": null,
+    "file": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-55-37-393Z\\ct-01\\video-editor-continuo-sem-mascara.mp4",
+    "bytes": 567707,
+    "frameCount": 54
+  },
+  "finishedAt": "2026-11-28T02:56:05.269Z"
+}

@@ -1,0 +1,41 @@
+{
+  "runId": "2026-11-28T02-13-51-924Z",
+  "startedAt": "2026-11-28T02:13:57.040Z",
+  "process": "202304017207",
+  "url": "http://localhost:4200/processo/59520/202304017207",
+  "allowGenerate": false,
+  "scenarios": [
+    {
+      "id": "CT-01",
+      "name": "Excel direto",
+      "startedAt": "2026-11-28T02:13:52.347Z",
+      "process": "202304017207",
+      "url": "http://localhost:4200/processo/59520/202304017207",
+      "status": "Reprovado",
+      "allowGenerate": false,
+      "evidence": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-13-51-924Z\\ct-01",
+      "events": [],
+      "failures": [
+        {
+          "code": "Error",
+          "message": "EDITOR_CLEAR_FAILED"
+        }
+      ],
+      "blocked": [],
+      "recording": {
+        "ok": true,
+        "method": "Chromium Page.startScreencast",
+        "file": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-13-51-924Z\\ct-01\\video-editor-continuo-sem-mascara.mp4",
+        "startedAt": "2026-11-28T02:13:54.637Z",
+        "finishedAt": "2026-11-28T02:13:56.055Z",
+        "masks": false,
+        "scope": "aba local real; a captura dos aplicativos desktop depende de permissão do Windows",
+        "encoded": false,
+        "error": "enc:libx264 @ 0000023c8e91f580] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r\n[vf#0:0 @ 0000023c8e9792c0] Error sending frames to consumers: Generic error in an external library\r\n[vf#0:0 @ 0000023c8e9792c0] Task finished with error code: -542398533 (Generic error in an external library)\r\n[vf#0:0 @ 0000023c8e9792c0] Terminating thread with return code -542398533 (Generic error in an external library)\r\n[vost#0:0/libx264 @ 0000023c8e978780] [enc:libx264 @ 0000023c8e91f580] Could not open encoder before EOF\r\n[vost#0:0/libx264 @ 0000023c8e978780] Task finished with error code: -22 (Invalid argument)\r\n[vost#0:0/libx264 @ 0000023c8e978780] Terminating thread with return code -22 (Invalid argument)\r\n[out#0/mp4 @ 0000023c8e973a80] Nothing was written into output file, because at least one of its streams received no packets.\r\nframe=    0 fps=0.0 q=0.0 Lsize=       0KiB time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.00    \r\nConversion failed!\r\n",
+        "bytes": 0,
+        "frameCount": 6
+      },
+      "finishedAt": "2026-11-28T02:13:56.051Z"
+    }
+  ]
+}

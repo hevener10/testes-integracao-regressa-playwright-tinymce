@@ -1,0 +1,4 @@
+[NOTA-04-INICIO]
+Texto vindo exclusivamente do Bloco de Notas.
+"aspas retas", ‘aspas simples’, d'água, 22/10/2026.
+[NOTA-04-FIM]

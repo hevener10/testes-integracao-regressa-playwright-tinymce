@@ -1,0 +1,15 @@
+{
+  "video": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-04\\validacao-owpsh5\\autenticacao.mp4",
+  "screenshots": [
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-04\\validacao-owpsh5\\01-inicio.png",
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-04\\validacao-owpsh5\\02-origem-copiada.png",
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-04\\validacao-owpsh5\\03-notepad-colado.png",
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-04\\validacao-owpsh5\\04-selecao.png",
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-04\\validacao-owpsh5\\05-previa.png",
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-04\\validacao-owpsh5\\06-retorno-editor.png"
+  ],
+  "frames": 10,
+  "captureFailures": 0,
+  "elapsedSeconds": 15,
+  "complete": true
+}

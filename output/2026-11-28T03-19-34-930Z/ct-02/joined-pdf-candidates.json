@@ -1,0 +1,14 @@
+[
+  {
+    "url": "https://justica-hom.web.stj.jus.br/api/visualizador/visualizador/processos/202304017207/peca/177/",
+    "status": 200,
+    "bytes": 525317,
+    "label": "AUTOMACAO-CT-02-2026-11-28T03-19-34-930Z"
+  },
+  {
+    "url": "blob:https://justica-hom.web.stj.jus.br/02b1a2ec-099e-443b-b4d4-3320d468109e",
+    "status": 200,
+    "bytes": 525317,
+    "label": "AUTOMACAO-CT-02-2026-11-28T03-19-34-930Z"
+  }
+]

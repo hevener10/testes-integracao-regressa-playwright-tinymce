@@ -1,0 +1,17 @@
+{
+  "video": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-05\\validacao-OqHhWE\\autenticacao.mp4",
+  "screenshots": [
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-05\\validacao-OqHhWE\\01-inicio.png",
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-05\\validacao-OqHhWE\\02-origem-copiada.png",
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-05\\validacao-OqHhWE\\03-notepad-colado.png",
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-05\\validacao-OqHhWE\\04-excel-colado.png",
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-05\\validacao-OqHhWE\\05-mysharepoint-colado.png",
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-05\\validacao-OqHhWE\\04-selecao.png",
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-05\\validacao-OqHhWE\\05-previa.png",
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-05\\validacao-OqHhWE\\06-retorno-editor.png"
+  ],
+  "frames": 14,
+  "captureFailures": 5,
+  "elapsedSeconds": 100,
+  "complete": true
+}

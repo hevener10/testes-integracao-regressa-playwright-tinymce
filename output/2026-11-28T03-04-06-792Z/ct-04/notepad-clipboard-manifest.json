@@ -1,0 +1,21 @@
+{
+    "label":  "notepad",
+    "formats":  [
+                    "System.String",
+                    "UnicodeText",
+                    "Text"
+                ],
+    "capturedAt":  "2026-11-28T03:11:14.9494301Z",
+    "files":  {
+                  "notepad-clipboard.txt":  {
+                                                "redacted":  false,
+                                                "format":  "UnicodeText",
+                                                "length":  101
+                                            },
+                  "notepad-clipboard-text.txt":  {
+                                                     "redacted":  false,
+                                                     "format":  "Text",
+                                                     "length":  101
+                                                 }
+              }
+}

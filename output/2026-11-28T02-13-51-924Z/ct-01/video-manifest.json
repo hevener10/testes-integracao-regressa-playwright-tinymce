@@ -1,0 +1,43 @@
+{
+  "startedAt": "2026-11-28T02:13:54.637Z",
+  "finishedAt": "2026-11-28T02:13:56.055Z",
+  "method": "Chromium Page.startScreencast",
+  "masks": false,
+  "scope": "aba local real; a captura dos aplicativos desktop depende de permissão do Windows",
+  "events": [
+    {
+      "file": "frame-000000.jpg",
+      "time": 1795832034.647137,
+      "wallTime": 1795832034.654
+    },
+    {
+      "file": "frame-000001.jpg",
+      "time": 1795832034.670129,
+      "wallTime": 1795832034.676
+    },
+    {
+      "file": "frame-000002.jpg",
+      "time": 1795832034.96844,
+      "wallTime": 1795832034.976
+    },
+    {
+      "file": "frame-000003.jpg",
+      "time": 1795832035.555275,
+      "wallTime": 1795832035.563
+    },
+    {
+      "file": "frame-000004.jpg",
+      "time": 1795832035.559465,
+      "wallTime": 1795832035.568
+    },
+    {
+      "file": "frame-000005.jpg",
+      "time": 1795832035.570273,
+      "wallTime": 1795832035.578
+    }
+  ],
+  "encoded": false,
+  "error": "enc:libx264 @ 0000023c8e91f580] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r\n[vf#0:0 @ 0000023c8e9792c0] Error sending frames to consumers: Generic error in an external library\r\n[vf#0:0 @ 0000023c8e9792c0] Task finished with error code: -542398533 (Generic error in an external library)\r\n[vf#0:0 @ 0000023c8e9792c0] Terminating thread with return code -542398533 (Generic error in an external library)\r\n[vost#0:0/libx264 @ 0000023c8e978780] [enc:libx264 @ 0000023c8e91f580] Could not open encoder before EOF\r\n[vost#0:0/libx264 @ 0000023c8e978780] Task finished with error code: -22 (Invalid argument)\r\n[vost#0:0/libx264 @ 0000023c8e978780] Terminating thread with return code -22 (Invalid argument)\r\n[out#0/mp4 @ 0000023c8e973a80] Nothing was written into output file, because at least one of its streams received no packets.\r\nframe=    0 fps=0.0 q=0.0 Lsize=       0KiB time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.00    \r\nConversion failed!\r\n",
+  "file": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-13-51-924Z\\ct-01\\video-editor-continuo-sem-mascara.mp4",
+  "bytes": 0
+}

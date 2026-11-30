@@ -1,0 +1,28 @@
+{
+  "id": "CT-02",
+  "name": "Word desktop direto",
+  "startedAt": "2026-11-28T01:20:03.338Z",
+  "process": "202304017207",
+  "url": "http://localhost:4200/processo/59520/202304017207",
+  "status": "Bloqueado",
+  "allowGenerate": false,
+  "evidence": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-19-28-211Z\\ct-02",
+  "events": [
+    "editor-cleared"
+  ],
+  "failures": [],
+  "blocked": [
+    "WORD_APPLICATION_NOT_FOUND\r\nNo linha:1 caractere:131\r\n+ ... atch {}; if (-not $word) { throw 'WORD_APPLICATION_NOT_FOUND' }; if ( ...\r\n+                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : OperationStopped: (WORD_APPLICATION_NOT_FOUND:String) [], RuntimeException\r\n    + FullyQualifiedErrorId : WORD_APPLICATION_NOT_FOUND\r\n \r\n"
+  ],
+  "finishedAt": "2026-11-28T01:20:11.161Z",
+  "evidenceResult": {
+    "video": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-19-28-211Z\\ct-02\\validacao-mcJQvy\\autenticacao.mp4",
+    "screenshots": [
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-19-28-211Z\\ct-02\\validacao-mcJQvy\\01-inicio.png"
+    ],
+    "frames": 2,
+    "captureFailures": 0,
+    "elapsedSeconds": 7,
+    "complete": true
+  }
+}

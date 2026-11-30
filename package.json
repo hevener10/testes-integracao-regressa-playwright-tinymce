@@ -1,0 +1,12 @@
+{
+  "name": "judiciaria-editor-integration-playwright",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Automação de integração do editor real de documentos da Judiciária",
+  "scripts": {
+    "test:scenarios": "node run-scenarios.cjs"
+  },
+  "devDependencies": {
+    "pdfjs-dist": "^2.11.338"
+  }
+}

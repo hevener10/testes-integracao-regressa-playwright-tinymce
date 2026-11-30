@@ -1,0 +1,73 @@
+{
+  "startedAt": "2026-11-28T03:11:05.069Z",
+  "finishedAt": "2026-11-28T03:11:07.349Z",
+  "method": "Chromium Page.startScreencast",
+  "masks": false,
+  "scope": "aba local real; a captura dos aplicativos desktop depende de permissão do Windows",
+  "events": [
+    {
+      "file": "frame-000000.jpg",
+      "time": 1795835465.383793,
+      "wallTime": 1795835465.397
+    },
+    {
+      "file": "frame-000001.jpg",
+      "time": 1795835465.420459,
+      "wallTime": 1795835465.431
+    },
+    {
+      "file": "frame-000002.jpg",
+      "time": 1795835465.57027,
+      "wallTime": 1795835465.581
+    },
+    {
+      "file": "frame-000003.jpg",
+      "time": 1795835465.623139,
+      "wallTime": 1795835465.634
+    },
+    {
+      "file": "frame-000004.jpg",
+      "time": 1795835465.866616,
+      "wallTime": 1795835465.877
+    },
+    {
+      "file": "frame-000005.jpg",
+      "time": 1795835465.924473,
+      "wallTime": 1795835465.936
+    },
+    {
+      "file": "frame-000006.jpg",
+      "time": 1795835466.077711,
+      "wallTime": 1795835466.086
+    },
+    {
+      "file": "frame-000007.jpg",
+      "time": 1795835466.191385,
+      "wallTime": 1795835466.2
+    },
+    {
+      "file": "frame-000008.jpg",
+      "time": 1795835466.238704,
+      "wallTime": 1795835466.247
+    },
+    {
+      "file": "frame-000009.jpg",
+      "time": 1795835466.321618,
+      "wallTime": 1795835466.329
+    },
+    {
+      "file": "frame-000010.jpg",
+      "time": 1795835466.925963,
+      "wallTime": 1795835466.937
+    },
+    {
+      "file": "frame-000011.jpg",
+      "time": 1795835467.125419,
+      "wallTime": 1795835467.133
+    }
+  ],
+  "encoded": true,
+  "error": null,
+  "file": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T03-04-06-792Z\\ct-03\\video-editor-continuo-sem-mascara.mp4",
+  "bytes": 143991
+}

@@ -1,0 +1,13 @@
+file 'frame-000000.jpg'
+duration 0.0400
+file 'frame-000001.jpg'
+duration 0.2983
+file 'frame-000002.jpg'
+duration 0.5868
+file 'frame-000003.jpg'
+duration 0.0400
+file 'frame-000004.jpg'
+duration 0.0400
+file 'frame-000005.jpg'
+duration 0.4770
+file 'frame-000005.jpg'

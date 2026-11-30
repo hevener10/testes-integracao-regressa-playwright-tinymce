@@ -1,0 +1,12 @@
+[
+  {
+    "url": "https://justica-hom.web.stj.jus.br/api/visualizador/visualizador/processos/202304017207/peca/183/",
+    "status": 200,
+    "bytes": 525306,
+    "label": "AUTOMACAO-CT-02-2026-11-28T20-01-31-778Z",
+    "pieceId": "183",
+    "pageRange": "1612 - 1621",
+    "matched": true,
+    "source": "api-response"
+  }
+]

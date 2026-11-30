@@ -1,0 +1,290 @@
+{
+  "id": "CT-01",
+  "name": "Excel direto",
+  "process": "202304017207",
+  "url": "http://localhost:4200/processo/59520/202304017207",
+  "startedAt": "2026-11-28T03:04:09.852Z",
+  "status": "Reprovado",
+  "checks": [
+    {
+      "id": "initial-empty",
+      "status": "Aprovado"
+    },
+    {
+      "id": "excel-clipboard-content",
+      "status": "Aprovado"
+    },
+    {
+      "id": "excel-table-count",
+      "status": "Aprovado"
+    },
+    {
+      "id": "excel-native-tables-exist",
+      "status": "Aprovado"
+    },
+    {
+      "id": "excel-grid-0",
+      "status": "Aprovado"
+    },
+    {
+      "id": "excel-reference-44x19",
+      "status": "Aprovado"
+    },
+    {
+      "id": "select-last-column",
+      "status": "Aprovado"
+    },
+    {
+      "id": "select-two-columns-shift",
+      "status": "Aprovado"
+    },
+    {
+      "id": "select-row",
+      "status": "Aprovado"
+    },
+    {
+      "id": "select-2x2-shift",
+      "status": "Aprovado"
+    },
+    {
+      "id": "split-real-cell",
+      "status": "Aprovado"
+    },
+    {
+      "id": "split-undo",
+      "status": "Aprovado"
+    },
+    {
+      "id": "split-redo",
+      "status": "Aprovado"
+    },
+    {
+      "id": "select-after-split",
+      "status": "Aprovado"
+    },
+    {
+      "id": "consolidated-no-transient-markers",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-allowed-after-split",
+      "status": "Reprovado",
+      "message": "NO_REQUEST_FROM_Visualizar documento: A tabela 1 contém conteúdo fora da área útil. Use o autoajuste ou revise as dimensões antes de visualizar ou gerar."
+    },
+    {
+      "id": "preview-payload-is-consolidated",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-a4",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-dates-unbroken",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-no-page-overflow",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-return-structure",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-return-serialized",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-generation-html-parity",
+      "status": "Aprovado"
+    }
+  ],
+  "errors": [],
+  "pending": [
+    {
+      "id": "joined-pdf",
+      "reason": "JOINED_DOCUMENT_NOT_FOUND_BY_EXACT_TEST_LABEL"
+    },
+    {
+      "id": "visual-review",
+      "reason": "não aprovar automaticamente por extração de texto, HTTP 200 ou número de páginas"
+    }
+  ],
+  "sources": [
+    {
+      "kind": "excel",
+      "ok": true,
+      "code": null
+    }
+  ],
+  "directory": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T03-04-06-792Z\\ct-01",
+  "preview": {
+    "method": "POST",
+    "url": "http://localhost:4200/api/judiciaria/documentos/visualizar/202304017207",
+    "status": 200,
+    "contentType": "application/pdf",
+    "bytes": 103232,
+    "signature": "%PDF-1.4"
+  },
+  "pdf": {
+    "pages": 4,
+    "path": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T03-04-06-792Z\\ct-01\\preview.pdf",
+    "dates": {
+      "expected": [
+        "11/01/2024",
+        "10/03/2025",
+        "27/03/2025",
+        "11/04/2025",
+        "22/05/2025",
+        "12/08/2026",
+        "03/07/2025",
+        "01/09/2026",
+        "11/07/2025",
+        "08/08/2025",
+        "30/09/2025",
+        "27/03/2026",
+        "12/05/2026"
+      ],
+      "preserved": [
+        "11/01/2024",
+        "10/03/2025",
+        "27/03/2025",
+        "11/04/2025",
+        "22/05/2025",
+        "12/08/2026",
+        "03/07/2025",
+        "01/09/2026",
+        "11/07/2025",
+        "08/08/2025",
+        "30/09/2025",
+        "27/03/2026",
+        "12/05/2026"
+      ],
+      "fragmented": [],
+      "missing": [],
+      "details": [
+        {
+          "date": "11/01/2024",
+          "expectedCount": 2,
+          "preservedCount": 2,
+          "splitCount": 0,
+          "splits": []
+        },
+        {
+          "date": "10/03/2025",
+          "expectedCount": 2,
+          "preservedCount": 2,
+          "splitCount": 0,
+          "splits": []
+        },
+        {
+          "date": "27/03/2025",
+          "expectedCount": 2,
+          "preservedCount": 2,
+          "splitCount": 0,
+          "splits": []
+        },
+        {
+          "date": "11/04/2025",
+          "expectedCount": 2,
+          "preservedCount": 2,
+          "splitCount": 0,
+          "splits": []
+        },
+        {
+          "date": "22/05/2025",
+          "expectedCount": 4,
+          "preservedCount": 4,
+          "splitCount": 0,
+          "splits": []
+        },
+        {
+          "date": "12/08/2026",
+          "expectedCount": 2,
+          "preservedCount": 2,
+          "splitCount": 0,
+          "splits": []
+        },
+        {
+          "date": "03/07/2025",
+          "expectedCount": 2,
+          "preservedCount": 2,
+          "splitCount": 0,
+          "splits": []
+        },
+        {
+          "date": "01/09/2026",
+          "expectedCount": 2,
+          "preservedCount": 2,
+          "splitCount": 0,
+          "splits": []
+        },
+        {
+          "date": "11/07/2025",
+          "expectedCount": 2,
+          "preservedCount": 2,
+          "splitCount": 0,
+          "splits": []
+        },
+        {
+          "date": "08/08/2025",
+          "expectedCount": 4,
+          "preservedCount": 4,
+          "splitCount": 0,
+          "splits": []
+        },
+        {
+          "date": "30/09/2025",
+          "expectedCount": 2,
+          "preservedCount": 2,
+          "splitCount": 0,
+          "splits": []
+        },
+        {
+          "date": "27/03/2026",
+          "expectedCount": 2,
+          "preservedCount": 2,
+          "splitCount": 0,
+          "splits": []
+        },
+        {
+          "date": "12/05/2026",
+          "expectedCount": 2,
+          "preservedCount": 2,
+          "splitCount": 0,
+          "splits": []
+        }
+      ],
+      "warning": "As quebras listadas são candidatas confirmadas por texto adjacente e coordenadas; a imagem do PDF deve ser inspecionada."
+    },
+    "images": [
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T03-04-06-792Z\\ct-01\\pdf-page-1.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T03-04-06-792Z\\ct-01\\pdf-page-2.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T03-04-06-792Z\\ct-01\\pdf-page-3.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T03-04-06-792Z\\ct-01\\pdf-page-4.png"
+    ],
+    "visualStatus": "Inconclusivo — inspecionar cada página e comparar com editor"
+  },
+  "generation": {
+    "method": "POST",
+    "url": "http://localhost:4200/api/judiciaria/documentos/gerar-documento-por-modelo",
+    "status": 200,
+    "contentType": "",
+    "bytes": 0,
+    "signature": ""
+  },
+  "recording": {
+    "startedAt": "2026-11-28T03:04:09.887Z",
+    "finishedAt": "2026-11-28T03:09:49.708Z",
+    "method": "Chromium Page.startScreencast",
+    "masks": false,
+    "scope": "aba local real; a captura dos aplicativos desktop depende de permissão do Windows",
+    "encoded": true,
+    "error": null,
+    "file": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T03-04-06-792Z\\ct-01\\video-editor-continuo-sem-mascara.mp4",
+    "bytes": 1528046,
+    "frameCount": 678
+  },
+  "finishedAt": "2026-11-28T03:09:52.342Z"
+}

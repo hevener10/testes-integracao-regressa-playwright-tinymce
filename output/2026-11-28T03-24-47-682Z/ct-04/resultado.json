@@ -1,0 +1,44 @@
+{
+  "id": "CT-04",
+  "name": "Bloco de Notas → Excel",
+  "process": "202304017207",
+  "url": "http://localhost:4200/processo/59520/202304017207",
+  "startedAt": "2026-11-28T03:24:52.089Z",
+  "status": "Bloqueado",
+  "checks": [
+    {
+      "id": "initial-empty",
+      "status": "Aprovado"
+    }
+  ],
+  "errors": [
+    {
+      "category": "ambiente",
+      "stage": "copy-notepad",
+      "code": "NOTEPAD_CLIPBOARD_MISMATCH",
+      "message": ""
+    }
+  ],
+  "pending": [],
+  "sources": [
+    {
+      "kind": "notepad",
+      "ok": false,
+      "code": "NOTEPAD_CLIPBOARD_MISMATCH"
+    }
+  ],
+  "directory": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T03-24-47-682Z\\ct-04",
+  "recording": {
+    "startedAt": "2026-11-28T03:24:52.093Z",
+    "finishedAt": "2026-11-28T03:25:00.736Z",
+    "method": "Chromium Page.startScreencast",
+    "masks": false,
+    "scope": "aba local real; a captura dos aplicativos desktop depende de permissão do Windows",
+    "encoded": true,
+    "error": null,
+    "file": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T03-24-47-682Z\\ct-04\\video-editor-continuo-sem-mascara.mp4",
+    "bytes": 193140,
+    "frameCount": 18
+  },
+  "finishedAt": "2026-11-28T03:25:01.850Z"
+}

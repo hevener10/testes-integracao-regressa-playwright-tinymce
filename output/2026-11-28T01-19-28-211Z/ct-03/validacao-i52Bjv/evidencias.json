@@ -1,0 +1,12 @@
+{
+  "video": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-19-28-211Z\\ct-03\\validacao-i52Bjv\\autenticacao.mp4",
+  "screenshots": [
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-19-28-211Z\\ct-03\\validacao-i52Bjv\\01-inicio.png",
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-19-28-211Z\\ct-03\\validacao-i52Bjv\\02-origem-copiada.png",
+    "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-19-28-211Z\\ct-03\\validacao-i52Bjv\\03-colagem.png"
+  ],
+  "frames": 5,
+  "captureFailures": 0,
+  "elapsedSeconds": 8,
+  "complete": true
+}

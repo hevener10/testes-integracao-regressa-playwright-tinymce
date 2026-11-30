@@ -1,0 +1,199 @@
+{
+  "id": "CT-02",
+  "name": "Word desktop direto",
+  "process": "202304017207",
+  "url": "http://localhost:4200/processo/59520/202304017207",
+  "startedAt": "2026-11-28T02:37:42.829Z",
+  "status": "Reprovado",
+  "checks": [
+    {
+      "id": "initial-empty",
+      "status": "Aprovado"
+    },
+    {
+      "id": "word-clipboard-content",
+      "status": "Aprovado"
+    },
+    {
+      "id": "word-table-count",
+      "status": "Aprovado"
+    },
+    {
+      "id": "word-native-tables-exist",
+      "status": "Aprovado"
+    },
+    {
+      "id": "word-grid-0",
+      "status": "Aprovado"
+    },
+    {
+      "id": "word-grid-1",
+      "status": "Aprovado"
+    },
+    {
+      "id": "word-grid-2",
+      "status": "Reprovado",
+      "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  [\n    {\n      col: 0,\n      colspan: 1,\n      row: 0,\n...\n      rowspan: 1,\n+     text: '211 - <CORREIOS> - Criar lib para mostrar correios no administra1.A lib deverá ser feita numa lib geral do correio ou do administra.2.A lib será feita baseada numa listagem da procedure do correios.3.Ela deverá ter o html de alguma forma feito no backdn (substituto do native/module federation)4. Dados podem ser obtidos conforme consulta:EXEC dbo.adm_carregar_correio :seq_id_unidade, :ind_pasta_correio5.Ver anexo para layout, a pasta do correio é entre a caixa inicial e a pasta do correio. E o seq_id_unidade é o do usuário logado.MotivaçãoA ideia aqui é que a lib seja apenas uma casca para a utilização do menu do correio. Os dados devem ser apresentados num html criado no backend. Isso será dessa forma para que, ao mudar o código, não seja necessário rebuildar todos os frontends do adminstra-web.Pode ser utilizado o innerHtml com um pipe, mas deverá ser seguro quanto a injeção de conteúdo malicioso.'\n-     text: '211 - <CORREIOS> - Criar lib para mostrar correios no administra 1.A lib deverá ser feita numa lib geral do correio ou do administra. 2.A lib será feita baseada numa listagem da procedure do correios. 3.Ela deverá ter o html de alguma forma feito no backdn (substituto do native/module federation) 4. Dados podem ser obtidos conforme consulta: EXEC dbo.adm_carregar_correio :seq_id_unidade, :ind_pasta_correio 5.Ver anexo para layout, a pasta do correio é entre a caixa inicial e a pasta do correio. E o seq_id_unidade é o do usuário logado. Motivação A ideia aqui é que a lib seja apenas uma casca para a utilização do menu do correio. Os dados devem ser apresentados num html criado no backend. Isso será dessa forma para que, ao mudar o código, não seja necessário rebuildar todos os frontends do adminstra-web. Pode ser utilizado o innerHtml com um pipe, mas deverá ser seguro quanto a injeção de conteúdo malicioso.'\n    },\n    {\n      col: 4,\n      colspan: 1,\n      row: 3,\n      rowspan: 1,\n+     text: 'Inclusão (X)Alteração ( )Exclusão ( )'\n-     text: 'Inclusão (X) Alteração ( ) Exclusão ( )'\n    },\n    {\n      col: 0,\n      colspan: 1,\n      row: 4,\n...\n      rowspan: 1,\n+     text: '1. Acessar o Sistema Administra (administra.web.stj.jus.br) com usuário autorizado.2. Clicar no ícone de envelope (Correio) no cabeçalho do sistema.3. É exibido o painel lateral do Correio, com as abas Caixa de Entrada e Pendentes, agrupado por Suprimentos e Patrimônio.'\n-     text: '1. Acessar o Sistema Administra (administra.web.stj.jus.br) com usuário autorizado. 2. Clicar no ícone de envelope (Correio) no cabeçalho do sistema. 3. É exibido o painel lateral do Correio, com as abas Caixa de Entrada e Pendentes, agrupado por Suprimentos e Patrimônio.'\n    },\n    {\n      col: 0,\n      colspan: 5,\n      row: 7,\n...\n      rowspan: 1,\n+     text: 'Figura 1 – Página inicial do Administra; ícone de envelope (Correio) no cabeçalhoFigura 2 – Ao clicar no envelope, é exibido o painel do Correio gerado pela lib (Caixa de Entrada/Pendentes)'\n-     text: 'Figura 1 – Página inicial do Administra; ícone de envelope (Correio) no cabeçalho Figura 2 – Ao clicar no envelope, é exibido o painel do Correio gerado pela lib (Caixa de Entrada/Pendentes)'\n    },\n    {\n      col: 0,\n      colspan: 5,\n      row: 9,\n"
+    },
+    {
+      "id": "word-grid-3",
+      "status": "Reprovado",
+      "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  [\n    {\n      col: 0,\n      colspan: 1,\n      row: 0,\n...\n      rowspan: 1,\n+     text: \"Ajustes relatório de Empenhos.EX: 2025NE0011021. Alterar soma do saldo empenhado, regra: A soma do saldo é valor empenho + total de reforços - total de anulaçõesVALOR EMPENHADO 100,00 0 0,00+ TOTAL DE REFORÇOS 5,00- TOTAL DE ANULAÇÕES 0,00SALDO EMPENHADO 105,002. Alterar Soma saldo final, regra:Saldo Empenhado (regra acima) - total recebido (soma de todos os itens) + vlr_out_lanc_rec - vlr_out_lanc_pag3. Mostra footerAbaixo de Anulações:Se vlr_out_lanc_pag > 0 ou vlr_out_lanc_rec > 0.00, mostra os itens:+ OUTROS AJUSTES (RECEBIMENTOS) vlr_out_lanc_rec- OUTROS AJUSTES (PAGAMENTOS) vlr_out_lanc_pagReferência' vlr_out_lanc_pag = (SELECT SUM(vlr_ajuste_empenho) '' FROM dbo.orc_lancamento_ajuste_empenho '' WHERE seq_empenho = E.seq_empenho '' AND ind_tp_natureza_lancamento = ''1'' ), '' vlr_out_lanc_rec = (SELECT SUM(vlr_ajuste_empenho) '' FROM dbo.orc_lancamento_ajuste_empenho '' WHERE seq_empenho = E.seq_empenho '' AND ind_tp_natureza_lancamento = ''2'' ), ';\"\n-     text: \"Ajustes relatório de Empenhos. EX: 2025NE001102 1. Alterar soma do saldo empenhado, regra: A soma do saldo é valor empenho + total de reforços - total de anulações VALOR EMPENHADO 100,00 0 0,00 + TOTAL DE REFORÇOS 5,00 - TOTAL DE ANULAÇÕES 0,00 SALDO EMPENHADO 105,00 2. Alterar Soma saldo final, regra: Saldo Empenhado (regra acima) - total recebido (soma de todos os itens) + vlr_out_lanc_rec - vlr_out_lanc_pag 3. Mostra footer Abaixo de Anulações: Se vlr_out_lanc_pag > 0 ou vlr_out_lanc_rec > 0.00, mostra os itens: + OUTROS AJUSTES (RECEBIMENTOS) vlr_out_lanc_rec - OUTROS AJUSTES (PAGAMENTOS) vlr_out_lanc_pag Referência ' vlr_out_lanc_pag = (SELECT SUM(vlr_ajuste_empenho) ' ' FROM dbo.orc_lancamento_ajuste_empenho ' ' WHERE seq_empenho = E.seq_empenho ' ' AND ind_tp_natureza_lancamento = ''1'' ), ' ' vlr_out_lanc_rec = (SELECT SUM(vlr_ajuste_empenho) ' ' FROM dbo.orc_lancamento_ajuste_empenho ' ' WHERE seq_empenho = E.seq_empenho ' ' AND ind_tp_natureza_lancamento = ''2'' ), ';\"\n    },\n    {\n      col: 4,\n      colspan: 1,\n      row: 3,\n      rowspan: 1,\n+     text: 'Inclusão ( )Alteração (X)Exclusão ( )'\n-     text: 'Inclusão ( ) Alteração (X) Exclusão ( )'\n    },\n    {\n      col: 0,\n      colspan: 1,\n      row: 4,\n...\n      rowspan: 1,\n+     text: '1. Acessar o Sistema Administra.2. Menu Orçamento > Empenhos > Cadastro Geral.3. Pesquisar o empenho desejado e clicar no ícone de impressão na coluna Ações.'\n-     text: '1. Acessar o Sistema Administra. 2. Menu Orçamento > Empenhos > Cadastro Geral. 3. Pesquisar o empenho desejado e clicar no ícone de impressão na coluna Ações.'\n    },\n    {\n      col: 0,\n      colspan: 5,\n      row: 7,\n...\n      rowspan: 1,\n+     text: 'Figura 1 – Página inicial do AdministraFigura 2 – Menu Orçamento > Empenhos > Cadastro GeralFigura 3 – Lista de Empenhos: pesquisar o empenho e clicar no ícone de impressão (Ações)Figura 4 – Relatório da Nota de Empenho com Valor Empenhado, Total de Reforços, Total de Anulações e SaldoFigura 5 – Evidência de teste: relatório novo (esq.) comparado ao sistema legado (dir.), com Outros Ajustes'\n-     text: 'Figura 1 – Página inicial do Administra Figura 2 – Menu Orçamento > Empenhos > Cadastro Geral Figura 3 – Lista de Empenhos: pesquisar o empenho e clicar no ícone de impressão (Ações) Figura 4 – Relatório da Nota de Empenho com Valor Empenhado, Total de Reforços, Total de Anulações e Saldo Figura 5 – Evidência de teste: relatório novo (esq.) comparado ao sistema legado (dir.), com Outros Ajustes'\n    },\n    {\n      col: 0,\n      colspan: 5,\n      row: 9,\n"
+    },
+    {
+      "id": "word-grid-4",
+      "status": "Reprovado",
+      "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  [\n    {\n      col: 0,\n      colspan: 1,\n      row: 0,\n...\n      rowspan: 1,\n+     text: '1. Incluir uma coluna (ind_especie_empenho)2. Colocar valor total do empenho no cabeçalho3. Colocar valor total na listagem de empenho4. Apresentar o espelho no empenho principal sem a possibilidade de edição de qualquer forma.'\n-     text: '1. Incluir uma coluna (ind_especie_empenho) 2. Colocar valor total do empenho no cabeçalho 3. Colocar valor total na listagem de empenho 4. Apresentar o espelho no empenho principal sem a possibilidade de edição de qualquer forma.'\n    },\n    {\n      col: 4,\n      colspan: 1,\n      row: 3,\n      rowspan: 1,\n+     text: 'Inclusão ( )Alteração (X)Exclusão ( )'\n-     text: 'Inclusão ( ) Alteração (X) Exclusão ( )'\n    },\n    {\n      col: 0,\n      colspan: 1,\n      row: 4,\n...\n      rowspan: 1,\n+     text: '1. Acessar o Sistema Administra.2. Menu Orçamento > Empenhos > Cadastro Geral.3. Pesquisar o empenho e clicar em Alterar; acessar a aba Itens (/empenhos/alterar?id=<id>&aba=itens).'\n-     text: '1. Acessar o Sistema Administra. 2. Menu Orçamento > Empenhos > Cadastro Geral. 3. Pesquisar o empenho e clicar em Alterar; acessar a aba Itens (/empenhos/alterar?id=<id>&aba=itens).'\n    },\n    {\n      col: 0,\n      colspan: 5,\n      row: 7,\n...\n      rowspan: 1,\n+     text: 'Figura 1 – Página inicial do AdministraFigura 2 – Menu Orçamento > Empenhos > Cadastro GeralFigura 3 – Lista de Empenhos: pesquisar o empenho e clicar em Alterar (Ações)Figura 4 – Nota de Empenho: cabeçalho com Valor do empenho e Total dos itensFigura 5 – Aba Itens: coluna Espécie e item espelho de Reforço bloqueado para ediçãoFigura 6 – Evidência de teste: aviso ao tentar editar item espelho de um Reforço'\n-     text: 'Figura 1 – Página inicial do Administra Figura 2 – Menu Orçamento > Empenhos > Cadastro Geral Figura 3 – Lista de Empenhos: pesquisar o empenho e clicar em Alterar (Ações) Figura 4 – Nota de Empenho: cabeçalho com Valor do empenho e Total dos itens Figura 5 – Aba Itens: coluna Espécie e item espelho de Reforço bloqueado para edição Figura 6 – Evidência de teste: aviso ao tentar editar item espelho de um Reforço'\n    },\n    {\n      col: 0,\n      colspan: 5,\n      row: 9,\n"
+    },
+    {
+      "id": "word-grid-5",
+      "status": "Reprovado",
+      "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  [\n    {\n      col: 0,\n      colspan: 1,\n      row: 0,\n...\n      rowspan: 1,\n+     text: '216 - <ADMINISTRA> - Migração do service administra-serviceAtualizar o serviço administra-service para java 21 https://gitlab.stj.jus.br/cdes/administra/adm-administra/administra-service'\n-     text: '216 - <ADMINISTRA> - Migração do service administra-service Atualizar o serviço administra-service para java 21 https://gitlab.stj.jus.br/cdes/administra/adm-administra/administra-service'\n    },\n    {\n      col: 4,\n      colspan: 1,\n      row: 3,\n      rowspan: 1,\n+     text: 'Inclusão ( )Alteração (X)Exclusão ( )'\n-     text: 'Inclusão ( ) Alteração (X) Exclusão ( )'\n    },\n    {\n      col: 0,\n      colspan: 1,\n      row: 4,\n...\n      rowspan: 1,\n+     text: 'Figura 1 – Swagger do administra-service no ambiente de desenvolvimento, após a migração para Java 21Figura 2 – Tela impactada pela alteração - Item de empenho: Listar, detalhar, alterar, incluir, excluir'\n-     text: 'Figura 1 – Swagger do administra-service no ambiente de desenvolvimento, após a migração para Java 21 Figura 2 – Tela impactada pela alteração - Item de empenho: Listar, detalhar, alterar, incluir, excluir'\n    },\n    {\n      col: 0,\n      colspan: 5,\n      row: 9,\n"
+    },
+    {
+      "id": "select-last-column",
+      "status": "Aprovado"
+    },
+    {
+      "id": "select-two-columns-shift",
+      "status": "Aprovado"
+    },
+    {
+      "id": "select-row",
+      "status": "Aprovado"
+    },
+    {
+      "id": "consolidated-no-transient-markers",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-allowed-after-split",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-payload-is-consolidated",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-a4",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-dates-unbroken",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-no-page-overflow",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-return-structure",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-return-serialized",
+      "status": "Aprovado"
+    }
+  ],
+  "errors": [
+    {
+      "category": "produto",
+      "stage": "table-operations",
+      "message": "origem não contém célula mesclada para dividir"
+    }
+  ],
+  "pending": [
+    {
+      "id": "generation-and-joined-pdf",
+      "reason": "executar com ALLOW_GENERATE=true para geração/juntada"
+    },
+    {
+      "id": "visual-review",
+      "reason": "não aprovar automaticamente por extração de texto, HTTP 200 ou número de páginas"
+    }
+  ],
+  "sources": [
+    {
+      "kind": "word",
+      "ok": true,
+      "code": null
+    }
+  ],
+  "directory": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-37-42-386Z\\ct-02",
+  "preview": {
+    "method": "POST",
+    "url": "http://localhost:4200/api/judiciaria/documentos/visualizar/202304017207",
+    "status": 200,
+    "contentType": "application/pdf",
+    "bytes": 526014,
+    "signature": "%PDF-1.4"
+  },
+  "pdf": {
+    "pages": 10,
+    "path": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-37-42-386Z\\ct-02\\preview.pdf",
+    "dates": {
+      "expected": [
+        "29/10/2026",
+        "01/10/2026",
+        "15/10/2026"
+      ],
+      "preserved": [
+        "29/10/2026",
+        "01/10/2026",
+        "15/10/2026"
+      ],
+      "fragmented": [],
+      "missing": [],
+      "details": [
+        {
+          "date": "29/10/2026",
+          "expectedCount": 1,
+          "preservedCount": 1,
+          "splitCount": 0,
+          "splits": []
+        },
+        {
+          "date": "01/10/2026",
+          "expectedCount": 1,
+          "preservedCount": 1,
+          "splitCount": 0,
+          "splits": []
+        },
+        {
+          "date": "15/10/2026",
+          "expectedCount": 1,
+          "preservedCount": 1,
+          "splitCount": 0,
+          "splits": []
+        }
+      ],
+      "warning": "As quebras listadas são candidatas confirmadas por texto adjacente e coordenadas; a imagem do PDF deve ser inspecionada."
+    },
+    "images": [
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-37-42-386Z\\ct-02\\pdf-page-01.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-37-42-386Z\\ct-02\\pdf-page-02.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-37-42-386Z\\ct-02\\pdf-page-03.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-37-42-386Z\\ct-02\\pdf-page-04.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-37-42-386Z\\ct-02\\pdf-page-05.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-37-42-386Z\\ct-02\\pdf-page-06.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-37-42-386Z\\ct-02\\pdf-page-07.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-37-42-386Z\\ct-02\\pdf-page-08.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-37-42-386Z\\ct-02\\pdf-page-09.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-37-42-386Z\\ct-02\\pdf-page-10.png"
+    ],
+    "visualStatus": "Inconclusivo — inspecionar cada página e comparar com editor"
+  },
+  "recording": {
+    "startedAt": "2026-11-28T02:37:42.833Z",
+    "finishedAt": "2026-11-28T02:38:28.402Z",
+    "method": "Chromium Page.startScreencast",
+    "masks": false,
+    "scope": "aba local real; a captura dos aplicativos desktop depende de permissão do Windows",
+    "encoded": true,
+    "error": null,
+    "file": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-37-42-386Z\\ct-02\\video-editor-continuo-sem-mascara.mp4",
+    "bytes": 335575,
+    "frameCount": 185
+  },
+  "finishedAt": "2026-11-28T02:38:29.864Z"
+}

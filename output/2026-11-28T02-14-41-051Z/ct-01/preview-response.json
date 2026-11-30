@@ -1,0 +1,8 @@
+{
+  "method": "POST",
+  "url": "http://localhost:4200/api/judiciaria/documentos/visualizar/202304017207",
+  "status": 200,
+  "contentType": "application/pdf",
+  "bytes": 99073,
+  "signature": "255044462d312e34"
+}

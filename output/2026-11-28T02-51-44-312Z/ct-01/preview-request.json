@@ -1,0 +1,9 @@
+{
+  "method": "POST",
+  "url": "http://localhost:4200/api/judiciaria/documentos/visualizar/202304017207",
+  "body": {
+    "numeroRegistro": "202304017207",
+    "html": "",
+    "seqTipoDocumento": 145
+  }
+}

@@ -1,0 +1,187 @@
+Documento de Especificação de Requisitos – DER
+Controle de Mudanças
+Histórico de revisões
+Data	Versão	Descrição	Autor
+29/10/2026	1.0	Criação do documento	Erick Souza Gaspar
+
+1. IDENTIFICAÇÃO
+Nº OS	98	Nº da Sprint	01
+Data	01/10/2026 à 15/10/2026
+Nome do Projeto	Linha de Migração do Sistema Administra para a Plataforma Web
+Nome do Sistema	Administra
+Product Owner	Carlos Eduardo Magalhães Cobucci
+Scrum Master	Alyson Sousa da Silva
+
+2. DETALHAMENTO DAS HISTÓRIAS DE USUÁRIO A SEREM EXECUTADAS
+2.1 HU-211 - CORREIOS - Criar lib para mostrar correios no administra
+Nº Teams	211
+Desenvolvedores participantes	Erick Souza Gaspar
+Descrição da Manutenção
+211 - <CORREIOS> - Criar lib para mostrar correios no administra
+1.A lib deverá ser feita numa lib geral do correio ou do administra.
+2.A lib será feita baseada numa listagem da procedure do correios.
+3.Ela deverá ter o html de alguma forma feito no backdn (substituto do native/module federation)
+4. Dados podem ser obtidos conforme consulta:
+EXEC dbo.adm_carregar_correio :seq_id_unidade, :ind_pasta_correio
+5.Ver anexo para layout, a pasta do correio é entre a caixa inicial e a pasta do correio. E o seq_id_unidade é o do usuário logado.
+Motivação
+A ideia aqui é que a lib seja apenas uma casca para a utilização do menu do correio. Os dados devem ser apresentados num html criado no backend. Isso será dessa forma para que, ao mudar o código, não seja necessário rebuildar todos os frontends do adminstra-web.
+Pode ser utilizado o innerHtml com um pipe, mas deverá ser seguro quanto a injeção de conteúdo malicioso.	Inclusão (X)
+Alteração ( )
+Exclusão ( )
+Breve descrição da funcionalidade:	Criar lib para mostrar correios no administra
+Passo a Passo de acesso a Funcionalidade
+1. Acessar o Sistema Administra (administra.web.stj.jus.br) com usuário autorizado.
+2. Clicar no ícone de envelope (Correio) no cabeçalho do sistema.
+3. É exibido o painel lateral do Correio, com as abas Caixa de Entrada e Pendentes, agrupado por Suprimentos e Patrimônio.
+Interface do usuário
+Figura 1 – Página inicial do Administra; ícone de envelope (Correio) no cabeçalho
+ 
+Figura 2 – Ao clicar no envelope, é exibido o painel do Correio gerado pela lib (Caixa de Entrada/Pendentes)
+ 
+Alteração no banco de dados
+Não houve alteração na estrutura do banco de dados.
+Tabelas ou componentes utilizados pela funcionalidade
+Tabela/Componente	Acesso (Leitura/Escrita)	Para que foi usado (breve descrição)
+adm_carregar_correio (procedure)	Leitura	Executada pelo administra-service (CorreioRepository) com :seq_id_unidade = unidade de lotação do usuário logado e :ind_pasta_correio (0 = Caixa de Entrada, 1 = Pendentes); retorna as caixas do correio e a quantidade de pedidos de cada uma.
+SARH — dados do servidor (DadosServidorSarhClient, Feign)	Leitura	Obter a unidade de lotação (seq_id_unidade) do usuário logado, usada como parâmetro da procedure.
+administra-service — CorreioMenuDataService	Leitura	Montar no backend o menu do correio da unidade do usuário, entregue pronto ao frontend (substituto do native/module federation). Tabelas: procedure adm_carregar_correio (via CorreioRepository) e lotação do usuário no SARH.
+administra-service — menu.css	Leitura	Estilos do menu do correio gerado no backend. Não acessa tabelas.
+correio-wrapper-frontend-lib (lib Angular)	Leitura	Casca do menu do correio no administra-web/empenho-web: busca o conteúdo gerado no backend (POST /frontend-remoto/correio) e o exibe com sanitização contra injeção de conteúdo. Tabelas, via administra-service: procedure adm_carregar_correio.
+
+2.2 HU-212 - EMPENHOS - Ajustes relatório de Empenhos.
+Nº Teams	212
+Desenvolvedores participantes	Erick Souza Gaspar
+Descrição da Manutenção
+Ajustes relatório de Empenhos.
+EX: 2025NE001102
+1. Alterar soma do saldo empenhado, regra: A soma do saldo é valor empenho + total de reforços - total de anulações
+VALOR EMPENHADO 100,00 0 0,00
++ TOTAL DE REFORÇOS 5,00
+- TOTAL DE ANULAÇÕES 0,00
+SALDO EMPENHADO 105,00
+2. Alterar Soma saldo final, regra:
+Saldo Empenhado (regra acima) - total recebido (soma de todos os itens) + vlr_out_lanc_rec - vlr_out_lanc_pag
+3. Mostra footer
+Abaixo de Anulações:
+Se vlr_out_lanc_pag > 0 ou vlr_out_lanc_rec > 0.00, mostra os itens:
++ OUTROS AJUSTES (RECEBIMENTOS) vlr_out_lanc_rec
+- OUTROS AJUSTES (PAGAMENTOS)        vlr_out_lanc_pag
+Referência
+' vlr_out_lanc_pag = (SELECT SUM(vlr_ajuste_empenho) '
+' FROM dbo.orc_lancamento_ajuste_empenho '
+' WHERE seq_empenho = E.seq_empenho '
+' AND ind_tp_natureza_lancamento = ''1'' ), '
+' vlr_out_lanc_rec = (SELECT SUM(vlr_ajuste_empenho) '
+' FROM dbo.orc_lancamento_ajuste_empenho '
+' WHERE seq_empenho = E.seq_empenho '
+' AND ind_tp_natureza_lancamento = ''2'' ), ';	Inclusão ( )
+Alteração (X)
+Exclusão ( )
+Breve descrição da funcionalidade:	Ajustes relatório de Empenhos.
+Passo a Passo de acesso a Funcionalidade
+1. Acessar o Sistema Administra.
+2. Menu Orçamento > Empenhos > Cadastro Geral.
+3. Pesquisar o empenho desejado e clicar no ícone de impressão na coluna Ações.
+Interface do usuário
+Figura 1 – Página inicial do Administra
+ 
+Figura 2 – Menu Orçamento > Empenhos > Cadastro Geral
+ 
+Figura 3 – Lista de Empenhos: pesquisar o empenho e clicar no ícone de impressão (Ações)
+ 
+Figura 4 – Relatório da Nota de Empenho com Valor Empenhado, Total de Reforços, Total de Anulações e Saldo
+ 
+Figura 5 – Evidência de teste: relatório novo (esq.) comparado ao sistema legado (dir.), com Outros Ajustes
+ 
+Alteração no banco de dados
+Não houve alteração na estrutura do banco de dados.
+Tabelas ou componentes utilizados pela funcionalidade
+Tabela/Componente	Acesso (Leitura/Escrita)	Para que foi usado (breve descrição)
+empenho	Leitura	vlr_tot_emp dos empenhos de Reforço (ind_especie_empenho = '1') e de Anulação (ind_especie_empenho = '2') vinculados por seq_empenho_ref_anul, somados em Total de Reforços e Total de Anulações para o Saldo Empenhado.
+item_empenho	Leisure	Valor empenhado = soma de vlr_tot_empenhado dos itens (sem os itens espelho: seq_item_empenho_reforco_anulacao IS NULL) e total recebido (soma de vlr_tot_pago dos itens), usados no Saldo Empenhado e no Saldo Final.
+orc_lancamento_ajuste_empenho	Leitura	Soma de vlr_ajuste_empenho por seq_empenho: ind_tp_natureza_lancamento = '1' → Outros Ajustes (Pagamentos) (vlr_out_lanc_pag); = '2' → Outros Ajustes (Recebimentos) (vlr_out_lanc_rec). Entram no Saldo Final e no rodapé quando maiores que zero.
+fornecedor	Leitura	Dados do favorecido (fornecedor) do empenho.
+fones_fornec	Leitura	Telefone do fornecedor.
+material	Leitura	Descrição, complemento e código Singra do material dos itens.
+unidade_medida	Leitura	Sigla da unidade de medida do material.
+grupo_despesa	Leitura	Grupo de despesa do empenho.
+classificacao_despesa	Leitura	Natureza de despesa (ND) dos itens.
+documento_lin	Leitura	Número do documento (processo) vinculado ao empenho.
+licitacao	Leitura	Número e ano da licitação do empenho.
+modalidade_licitacao	Leitura	Descrição da modalidade da licitação.
+item_licitacao	Leitura	Descrição do item licitado.
+item_proposta	Leitura	Marca e modelo do material proposto.
+item_pedido	Leitura	Complemento padrão da descrição do item licitado.
+prorrogacao	Leitura	Data autorizada da última prorrogação do prazo de entrega do item.
+contrato_cnt	Leitura	Número do contrato vinculado ao empenho.
+dominio	Leitura	Descrições do tipo de empenho, tipo do grupo de despesa, espécie, contrato e UG.
+v_orc_saldo_empenho (view)	Leitura	Saldo do empenho (vlr_saldo_emp).
+empenho-service — RelatorioEmpenhoService	Leitura	Calcular Saldo Empenhado (valor + reforços − anulações) e Saldo Final (saldo empenhado − total recebido + outros recebimentos − outros pagamentos). Tabelas: empenho, item_empenho e orc_lancamento_ajuste_empenho (consulta do DetalheEmpenhoRepository).
+empenho-service — relatorio-detalhe-empenho-pdf.html	Leitura	Template do relatório: exibe o rodapé de Outros Ajustes (Recebimentos/Pagamentos) quando maiores que zero. Usa os valores lidos de orc_lancamento_ajuste_empenho.
+
+2.3 HU-213 - EMPENHOS - Ajustes nas telas de empenhos
+Nº Teams	213
+Desenvolvedores participantes	Erick Souza Gaspar
+Descrição da Manutenção
+1. Incluir uma coluna (ind_especie_empenho)
+2. Colocar valor total do empenho no cabeçalho
+3. Colocar valor total na listagem de empenho
+4. Apresentar o espelho no empenho principal sem a possibilidade de edição de qualquer forma.	Inclusão ( )
+Alteração (X)
+Exclusão ( )
+Breve descrição da funcionalidade:	Ajustes nas telas de empenhos
+Passo a Passo de acesso a Funcionalidade
+1. Acessar o Sistema Administra.
+2. Menu Orçamento > Empenhos > Cadastro Geral.
+3. Pesquisar o empenho e clicar em Alterar; acessar a aba Itens (/empenhos/alterar?id=<id>&aba=itens).
+Interface do usuário
+Figura 1 – Página inicial do Administra
+ 
+Figura 2 – Menu Orçamento > Empenhos > Cadastro Geral
+ 
+Figura 3 – Lista de Empenhos: pesquisar o empenho e clicar em Alterar (Ações)
+ 
+Figura 4 – Nota de Empenho: cabeçalho com Valor do empenho e Total dos itens
+ 
+Figura 5 – Aba Itens: coluna Espécie e item espelho de Reforço bloqueado para edição
+ 
+Figura 6 – Evidência de teste: aviso ao tentar editar item espelho de um Reforço
+ 
+Alteração no banco de dados
+Não houve alteração de estrutura nesta HU. A funcionalidade usa as colunas seq_item_empenho_reforco_anulacao (int, null, FK fk_item_empenho_reforco_anulacao para o próprio item_empenho) e ind_especie_empenho (varchar(5), null), criadas na tabela item_empenho pela hu-209 (setembro/2026).
+Modelo da tabela item_empenho
+Figura 7 – Modelo de dados da tabela item_empenho, com as colunas criadas na hu-209 destacadas
+ 
+Tabelas ou componentes utilizados pela funcionalidade
+Tabela/Componente	Acesso (Leitura/Escrita)	Para que foi usado (breve descrição)
+item_empenho	Leitura	ind_especie_empenho exibido na nova coluna Espécie (na falta dele, a espécie do empenho); seq_item_empenho_reforco_anulacao identifica o item espelho do Reforço, listado no principal sem edição; vlr_tot_empenhado somado no Total dos itens do cabeçalho (anulação subtrai).
+empenho	Leitura	vlr_tot_emp exibido como Valor do empenho no cabeçalho e na listagem; ind_especie_empenho usado como espécie padrão dos itens.
+empenho-service — ItemEmpenhoService	Leitura	Bloquear inclusão, alteração e exclusão de item espelho (mensagem: altere ou exclua o item no empenho de Reforço). Tabela: item_empenho (seq_item_empenho_reforco_anulacao).
+empenho-service — ItemEmpenhoRepository	Leitura	Listar os itens com os espelhos e a espécie, e somar o Total dos itens do cabeçalho. Tabelas: item_empenho, empenho, material, classificacao_despesa e grupo_despesa.
+empenho-web	Leitura	Coluna Espécie na aba Itens e item espelho exibido somente leitura. Tabelas, via empenho-service: item_empenho e empenho.
+orcamento-lib — content-cabecalho-empenho	Leitura	Valor do empenho e Total dos itens no cabeçalho da Nota de Empenho. Tabelas, via empenho-service: empenho (vlr_tot_emp) e item_empenho (vlr_tot_empenhado).
+
+2.4 HU-216 - ADMINISTRA - Migração do service administra-service
+Nº Teams	216
+Desenvolvedores participantes	Erick Souza Gaspar
+Descrição da Manutenção
+216 - <ADMINISTRA> - Migração do service administra-service
+Atualizar o serviço administra-service para java 21 https://gitlab.stj.jus.br/cdes/administra/adm-administra/administra-service	Inclusão ( )
+Alteração (X)
+Exclusão ( )
+Breve descrição da funcionalidade:	Migração do service administra-service
+Passo a Passo de acesso a Funcionalidade
+Não se aplica — manutenção exclusivamente de backend (serviço administra-service).
+Interface do usuário
+Figura 1 – Swagger do administra-service no ambiente de desenvolvimento, após a migração para Java 21
+ 
+
+Figura 2 – Tela impactada pela alteração - Item de empenho: Listar, detalhar, alterar, incluir, excluir
+ 
+Alteração no banco de dados
+Não houve alteração na estrutura do banco de dados.
+Tabelas ou componentes utilizados pela funcionalidade
+Tabela/Componente	Acesso (Leitura/Escrita)	Para que foi usado (breve descrição)
+administra-service	Leitura	Serviço backend atualizado para Java 21. Tabelas: procedure adm_carregar_correio (menu do correio); login do aplicativo mobile e usuários de rede via serviços externos (CA2), sem tabela própria.
+

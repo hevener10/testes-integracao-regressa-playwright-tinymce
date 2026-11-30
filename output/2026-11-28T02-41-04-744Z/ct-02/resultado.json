@@ -1,0 +1,193 @@
+{
+  "id": "CT-02",
+  "name": "Word desktop direto",
+  "process": "202304017207",
+  "url": "http://localhost:4200/processo/59520/202304017207",
+  "startedAt": "2026-11-28T02:41:06.094Z",
+  "status": "Inconclusivo",
+  "checks": [
+    {
+      "id": "initial-empty",
+      "status": "Aprovado"
+    },
+    {
+      "id": "word-clipboard-content",
+      "status": "Aprovado"
+    },
+    {
+      "id": "word-table-count",
+      "status": "Aprovado"
+    },
+    {
+      "id": "word-native-tables-exist",
+      "status": "Aprovado"
+    },
+    {
+      "id": "word-grid-0",
+      "status": "Aprovado"
+    },
+    {
+      "id": "word-grid-1",
+      "status": "Aprovado"
+    },
+    {
+      "id": "word-grid-2",
+      "status": "Aprovado"
+    },
+    {
+      "id": "word-grid-3",
+      "status": "Aprovado"
+    },
+    {
+      "id": "word-grid-4",
+      "status": "Aprovado"
+    },
+    {
+      "id": "word-grid-5",
+      "status": "Aprovado"
+    },
+    {
+      "id": "select-last-column",
+      "status": "Aprovado"
+    },
+    {
+      "id": "select-two-columns-shift",
+      "status": "Aprovado"
+    },
+    {
+      "id": "select-row",
+      "status": "Aprovado"
+    },
+    {
+      "id": "consolidated-no-transient-markers",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-allowed-after-split",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-payload-is-consolidated",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-a4",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-dates-unbroken",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-no-page-overflow",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-return-structure",
+      "status": "Aprovado"
+    },
+    {
+      "id": "preview-return-serialized",
+      "status": "Aprovado"
+    }
+  ],
+  "errors": [],
+  "pending": [
+    {
+      "id": "split-cell",
+      "reason": "NO_MERGED_CELL_IN_SOURCE"
+    },
+    {
+      "id": "generation-and-joined-pdf",
+      "reason": "executar com ALLOW_GENERATE=true para geração/juntada"
+    },
+    {
+      "id": "visual-review",
+      "reason": "não aprovar automaticamente por extração de texto, HTTP 200 ou número de páginas"
+    }
+  ],
+  "sources": [
+    {
+      "kind": "word",
+      "ok": true,
+      "code": null
+    }
+  ],
+  "directory": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-41-04-744Z\\ct-02",
+  "preview": {
+    "method": "POST",
+    "url": "http://localhost:4200/api/judiciaria/documentos/visualizar/202304017207",
+    "status": 200,
+    "contentType": "application/pdf",
+    "bytes": 526014,
+    "signature": "%PDF-1.4"
+  },
+  "pdf": {
+    "pages": 10,
+    "path": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-41-04-744Z\\ct-02\\preview.pdf",
+    "dates": {
+      "expected": [
+        "29/10/2026",
+        "01/10/2026",
+        "15/10/2026"
+      ],
+      "preserved": [
+        "29/10/2026",
+        "01/10/2026",
+        "15/10/2026"
+      ],
+      "fragmented": [],
+      "missing": [],
+      "details": [
+        {
+          "date": "29/10/2026",
+          "expectedCount": 1,
+          "preservedCount": 1,
+          "splitCount": 0,
+          "splits": []
+        },
+        {
+          "date": "01/10/2026",
+          "expectedCount": 1,
+          "preservedCount": 1,
+          "splitCount": 0,
+          "splits": []
+        },
+        {
+          "date": "15/10/2026",
+          "expectedCount": 1,
+          "preservedCount": 1,
+          "splitCount": 0,
+          "splits": []
+        }
+      ],
+      "warning": "As quebras listadas são candidatas confirmadas por texto adjacente e coordenadas; a imagem do PDF deve ser inspecionada."
+    },
+    "images": [
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-41-04-744Z\\ct-02\\pdf-page-01.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-41-04-744Z\\ct-02\\pdf-page-02.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-41-04-744Z\\ct-02\\pdf-page-03.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-41-04-744Z\\ct-02\\pdf-page-04.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-41-04-744Z\\ct-02\\pdf-page-05.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-41-04-744Z\\ct-02\\pdf-page-06.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-41-04-744Z\\ct-02\\pdf-page-07.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-41-04-744Z\\ct-02\\pdf-page-08.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-41-04-744Z\\ct-02\\pdf-page-09.png",
+      "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-41-04-744Z\\ct-02\\pdf-page-10.png"
+    ],
+    "visualStatus": "Inconclusivo — inspecionar cada página e comparar com editor"
+  },
+  "recording": {
+    "startedAt": "2026-11-28T02:41:06.099Z",
+    "finishedAt": "2026-11-28T02:41:45.651Z",
+    "method": "Chromium Page.startScreencast",
+    "masks": false,
+    "scope": "aba local real; a captura dos aplicativos desktop depende de permissão do Windows",
+    "encoded": true,
+    "error": null,
+    "file": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-41-04-744Z\\ct-02\\video-editor-continuo-sem-mascara.mp4",
+    "bytes": 392233,
+    "frameCount": 195
+  },
+  "finishedAt": "2026-11-28T02:41:47.115Z"
+}

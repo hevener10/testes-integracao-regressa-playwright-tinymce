@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "status": 1,
+  "stdout": "",
+  "stderr": "EXCEL_WORKBOOK_NOT_OPEN\r\nNo linha:1 caractere:377\r\n+ ... eq $path }; if (-not $book) { throw 'EXCEL_WORKBOOK_NOT_OPEN' }; $boo ...\r\n+                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : OperationStopped: (EXCEL_WORKBOOK_NOT_OPEN:String) [], RuntimeException\r\n    + FullyQualifiedErrorId : EXCEL_WORKBOOK_NOT_OPEN\r\n \r\n"
+}

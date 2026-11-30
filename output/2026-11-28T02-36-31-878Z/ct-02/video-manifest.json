@@ -1,0 +1,208 @@
+{
+  "startedAt": "2026-11-28T02:36:35.114Z",
+  "finishedAt": "2026-11-28T02:36:46.367Z",
+  "method": "Chromium Page.startScreencast",
+  "masks": false,
+  "scope": "aba local real; a captura dos aplicativos desktop depende de permissão do Windows",
+  "events": [
+    {
+      "file": "frame-000000.jpg",
+      "time": 1795833395.335111,
+      "wallTime": 1795833395.347
+    },
+    {
+      "file": "frame-000001.jpg",
+      "time": 1795833395.550882,
+      "wallTime": 1795833395.562
+    },
+    {
+      "file": "frame-000002.jpg",
+      "time": 1795833396.351228,
+      "wallTime": 1795833396.363
+    },
+    {
+      "file": "frame-000003.jpg",
+      "time": 1795833396.906912,
+      "wallTime": 1795833396.918
+    },
+    {
+      "file": "frame-000004.jpg",
+      "time": 1795833397.119928,
+      "wallTime": 1795833397.13
+    },
+    {
+      "file": "frame-000005.jpg",
+      "time": 1795833397.951125,
+      "wallTime": 1795833397.961
+    },
+    {
+      "file": "frame-000006.jpg",
+      "time": 1795833398.140486,
+      "wallTime": 1795833398.151
+    },
+    {
+      "file": "frame-000007.jpg",
+      "time": 1795833398.980861,
+      "wallTime": 1795833398.991
+    },
+    {
+      "file": "frame-000008.jpg",
+      "time": 1795833399.234748,
+      "wallTime": 1795833399.245
+    },
+    {
+      "file": "frame-000009.jpg",
+      "time": 1795833400.011105,
+      "wallTime": 1795833400.022
+    },
+    {
+      "file": "frame-000010.jpg",
+      "time": 1795833400.233159,
+      "wallTime": 1795833400.244
+    },
+    {
+      "file": "frame-000011.jpg",
+      "time": 1795833401.057834,
+      "wallTime": 1795833401.068
+    },
+    {
+      "file": "frame-000012.jpg",
+      "time": 1795833401.242084,
+      "wallTime": 1795833401.252
+    },
+    {
+      "file": "frame-000013.jpg",
+      "time": 1795833401.915801,
+      "wallTime": 1795833401.926
+    },
+    {
+      "file": "frame-000014.jpg",
+      "time": 1795833402.590681,
+      "wallTime": 1795833402.602
+    },
+    {
+      "file": "frame-000015.jpg",
+      "time": 1795833402.854104,
+      "wallTime": 1795833402.863
+    },
+    {
+      "file": "frame-000016.jpg",
+      "time": 1795833402.932165,
+      "wallTime": 1795833402.942
+    },
+    {
+      "file": "frame-000017.jpg",
+      "time": 1795833403.125288,
+      "wallTime": 1795833403.138
+    },
+    {
+      "file": "frame-000018.jpg",
+      "time": 1795833403.223671,
+      "wallTime": 1795833403.235
+    },
+    {
+      "file": "frame-000019.jpg",
+      "time": 1795833403.323223,
+      "wallTime": 1795833403.335
+    },
+    {
+      "file": "frame-000020.jpg",
+      "time": 1795833403.426016,
+      "wallTime": 1795833403.438
+    },
+    {
+      "file": "frame-000021.jpg",
+      "time": 1795833403.523037,
+      "wallTime": 1795833403.534
+    },
+    {
+      "file": "frame-000022.jpg",
+      "time": 1795833404.123753,
+      "wallTime": 1795833404.137
+    },
+    {
+      "file": "frame-000023.jpg",
+      "time": 1795833404.127455,
+      "wallTime": 1795833404.141
+    },
+    {
+      "file": "frame-000024.jpg",
+      "time": 1795833404.130485,
+      "wallTime": 1795833404.146
+    },
+    {
+      "file": "frame-000025.jpg",
+      "time": 1795833404.236223,
+      "wallTime": 1795833404.247
+    },
+    {
+      "file": "frame-000026.jpg",
+      "time": 1795833404.329812,
+      "wallTime": 1795833404.346
+    },
+    {
+      "file": "frame-000027.jpg",
+      "time": 1795833404.43066,
+      "wallTime": 1795833404.443
+    },
+    {
+      "file": "frame-000028.jpg",
+      "time": 1795833404.529596,
+      "wallTime": 1795833404.54
+    },
+    {
+      "file": "frame-000029.jpg",
+      "time": 1795833404.632234,
+      "wallTime": 1795833404.643
+    },
+    {
+      "file": "frame-000030.jpg",
+      "time": 1795833404.73571,
+      "wallTime": 1795833404.749
+    },
+    {
+      "file": "frame-000031.jpg",
+      "time": 1795833404.837439,
+      "wallTime": 1795833404.845
+    },
+    {
+      "file": "frame-000032.jpg",
+      "time": 1795833404.934117,
+      "wallTime": 1795833404.942
+    },
+    {
+      "file": "frame-000033.jpg",
+      "time": 1795833405.037229,
+      "wallTime": 1795833405.046
+    },
+    {
+      "file": "frame-000034.jpg",
+      "time": 1795833405.133817,
+      "wallTime": 1795833405.141
+    },
+    {
+      "file": "frame-000035.jpg",
+      "time": 1795833405.236535,
+      "wallTime": 1795833405.245
+    },
+    {
+      "file": "frame-000036.jpg",
+      "time": 1795833405.335986,
+      "wallTime": 1795833405.344
+    },
+    {
+      "file": "frame-000037.jpg",
+      "time": 1795833405.541258,
+      "wallTime": 1795833406.064
+    },
+    {
+      "file": "frame-000038.jpg",
+      "time": 1795833406.20837,
+      "wallTime": 1795833406.217
+    }
+  ],
+  "encoded": true,
+  "error": null,
+  "file": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T02-36-31-878Z\\ct-02\\video-editor-continuo-sem-mascara.mp4",
+  "bytes": 300518
+}
