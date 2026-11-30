@@ -1,8 +1,0 @@
-{
-  "method": "POST",
-  "url": "http://localhost:4200/api/judiciaria/documentos/gerar-documento-por-modelo",
-  "status": 200,
-  "contentType": "",
-  "bytes": 0,
-  "signature": ""
-}

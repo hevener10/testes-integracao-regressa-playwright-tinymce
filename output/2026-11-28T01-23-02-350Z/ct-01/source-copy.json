@@ -1,8 +1,0 @@
-{
-  "source": "Excel desktop",
-  "range": "A1:S44",
-  "ok": true,
-  "status": 0,
-  "stdout": "True\r\nTrue\r\nCOPIED_EXCEL_A1_S44\r\n",
-  "stderr": ""
-}

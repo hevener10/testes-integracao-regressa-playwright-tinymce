@@ -1,9 +1,0 @@
-{
-  "source": "Bloco de Notas",
-  "fixture": "[NOTA-05]\nTexto copiado do Bloco de Notas.\n",
-  "file": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-05\\notepad-source.txt",
-  "ok": true,
-  "status": 0,
-  "stdout": "COPIED_NOTEPAD_TEXT\r\n",
-  "stderr": ""
-}

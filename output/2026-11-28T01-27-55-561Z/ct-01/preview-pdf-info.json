@@ -1,9 +1,0 @@
-{
-  "ok": false,
-  "fields": {
-    "rendered": false,
-    "renderError": "Syntax Warning: May not be a PDF file (continuing anyway)\r\nSyntax Error (1): Illegal character '{'\r\nSyntax Error (196): Command token too long\r\nSyntax Error (324): Command token too long\r\nSyntax Error: Couldn't find trailer dictionary\r\nSyntax Error: Couldn't find trailer dictionary\r\nSyntax Error: Couldn't read xref table\r\n"
-  },
-  "raw": "",
-  "error": "Syntax Warning: May not be a PDF file (continuing anyway)\r\nSyntax Error (1): Illegal character '{'\r\nSyntax Error (196): Command token too long\r\nSyntax Error (324): Command token too long\r\nSyntax Error: Couldn't find trailer dictionary\r\nSyntax Error: Couldn't find trailer dictionary\r\nSyntax Error: Couldn't read xref table\r\n"
-}

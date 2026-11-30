@@ -1,7 +1,0 @@
-{
-  "source": "Word desktop",
-  "ok": false,
-  "status": 1,
-  "stdout": "",
-  "stderr": "WORD_APPLICATION_NOT_FOUND\r\nNo linha:1 caractere:131\r\n+ ... atch {}; if (-not $word) { throw 'WORD_APPLICATION_NOT_FOUND' }; if ( ...\r\n+                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : OperationStopped: (WORD_APPLICATION_NOT_FOUND:String) [], RuntimeException\r\n    + FullyQualifiedErrorId : WORD_APPLICATION_NOT_FOUND\r\n \r\n"
-}

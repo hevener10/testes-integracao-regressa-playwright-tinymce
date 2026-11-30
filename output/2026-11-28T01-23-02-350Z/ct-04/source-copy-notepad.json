@@ -1,9 +1,0 @@
-{
-  "source": "Bloco de Notas",
-  "fixture": "[NOTA-04-INICIO]\nTexto vindo exclusivamente do Bloco de Notas.\n\"aspas retas\", ‘aspas simples’, d'água, 22/10/2026.\n[NOTA-04-FIM]",
-  "file": "C:\\projetos\\judiciaria\\judiciaria\\playwright\\output\\2026-11-28T01-23-02-350Z\\ct-04\\notepad-source.txt",
-  "ok": true,
-  "status": 0,
-  "stdout": "COPIED_NOTEPAD_TEXT\r\n",
-  "stderr": ""
-}
