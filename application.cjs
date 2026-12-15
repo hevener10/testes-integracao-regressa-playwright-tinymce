@@ -4,7 +4,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const auth = require('C:/Users/pereirah/.codex/skills/login-judiciaria-local/scripts/auth-session.cjs');
 const PROCESS_NUMBER='202304017207';
-const URL='https://justica-hom.web.stj.jus.br/judiciaria/processo/59520/202304017207';
+const URL='http://localhost:4200/processo/59520/202304017207';
 const json=(file,value)=>fs.writeFileSync(file,JSON.stringify(value,null,2));
 async function connect(){
   const session=await auth.connect();
