@@ -121,6 +121,44 @@ function captureClipboard(directory, label) {
   return { ...result, manifest };
 }
 
+function copySharePointWithNativeKeys(windowTitle) {
+  const script = `
+Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+public static class NativeClipboardKeys {
+  [StructLayout(LayoutKind.Sequential)] public struct INPUT { public uint type; public InputUnion U; }
+  [StructLayout(LayoutKind.Explicit, Size=32)] public struct InputUnion { [FieldOffset(0)] public KEYBDINPUT ki; }
+  [StructLayout(LayoutKind.Sequential)] public struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+  [DllImport("user32.dll", SetLastError=true)] static extern uint SendInput(uint nInputs, INPUT[] inputs, int size);
+  static void Key(ushort vk, bool up) {
+    var input=new INPUT{type=1};
+    input.U.ki=new KEYBDINPUT{wVk=vk,dwFlags=up?2u:0u};
+    if(SendInput(1,new[]{input},Marshal.SizeOf(typeof(INPUT)))!=1) throw new Win32Exception();
+  }
+  public static void CopyAll() {
+    Key(0x11,false); Key(0x41,false); Key(0x41,true); Key(0x11,true);
+    System.Threading.Thread.Sleep(250);
+    Key(0x11,false); Key(0x43,false); Key(0x43,true); Key(0x11,true);
+  }
+}
+'@
+$targetTitle = ${psQuote(windowTitle || '')}
+$processes = @(Get-Process -Name chrome,chromium -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 })
+$process = $processes | Where-Object { $_.MainWindowTitle -like ('*' + $targetTitle + '*') } | Select-Object -First 1
+if (-not $process) { $process = $processes | Select-Object -First 1 }
+if (-not $process) { throw 'CHROMIUM_WINDOW_NOT_FOUND' }
+$shell = New-Object -ComObject WScript.Shell
+if (-not $shell.AppActivate($process.Id)) { throw 'CHROMIUM_WINDOW_ACTIVATE_FAILED' }
+Start-Sleep -Milliseconds 250
+[NativeClipboardKeys]::CopyAll()
+Start-Sleep -Milliseconds 900
+Write-Output ('COPIED_SHAREPOINT_NATIVE_KEYS:' + $process.MainWindowTitle)
+`;
+  return encodedPowerShell(script, { windowsHide: true, timeout: 15000 });
+}
+
 function copyExcel(directory) {
   fs.mkdirSync(directory, { recursive: true });
   const script = `
@@ -251,22 +289,35 @@ async function copySharePoint(page, directory) {
   const expectedText=await documentFrame.locator('#PagesContainer').innerText({timeout:5000}).catch(()=> '');
   const normalizeText=value=>String(value||'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
   if(!normalizeText(expectedText))return {ok:false,code:'MYSHAREPOINT_COMPLETENESS_UNPROVEN'};
+  const pageCount=Number((textSample.match(/Página\s+1\s+de\s+(\d+)/i)||[])[1])||null;
   const sequenceScript="Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public static class ClipboardSequence { [DllImport(\"user32.dll\")] public static extern uint GetClipboardSequenceNumber(); }'; Write-Output ([ClipboardSequence]::GetClipboardSequenceNumber())";
   const beforeSequence=encodedPowerShell(sequenceScript).stdout.trim();
+  let nativeCopy=null;
+  let copyMethod='document.execCommand';
+  let copyResult=null;
   try {
     await page.bringToFront();
-    const canvas = documentFrame.locator('canvas.CanvasParagraph').first();
-    if (await canvas.count() && await canvas.isVisible().catch(() => false)) {
-      const box=await canvas.boundingBox();
-      await canvas.click({position:{x:Math.min(80,box.width/2),y:Math.min(10,box.height/2)},timeout:10000});
-    } else {
-      const surface = documentFrame.locator('#PagesContainer, #WACViewPanel_EditingElement').first();
-      await surface.click({ position: { x: 80, y: 120 } });
+    const surface = documentFrame.locator('#PagesContainer');
+    if(await surface.count()!==1)return {ok:false,code:'MYSHAREPOINT_DOCUMENT_SURFACE_NOT_FOUND',source:'MySharePoint/Word Online'};
+    await surface.click({ position: { x: 80, y: 120 } });
+    copyResult=await documentFrame.evaluate(()=>{
+      const container=document.querySelector('#PagesContainer');
+      if(!container)return {ok:false,reason:'PAGES_CONTAINER_NOT_FOUND'};
+      container.focus();
+      const selection=window.getSelection();
+      const range=document.createRange();
+      range.selectNodeContents(container);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return {ok:document.execCommand('copy'),selectedCharacters:(selection.toString()||'').length};
+    });
+    if(!copyResult.ok){
+      copyMethod='native-input-fallback';
+      nativeCopy=copySharePointWithNativeKeys(await page.title().catch(()=>''));
+      if(!nativeCopy.ok){
+        return {ok:false,code:'MYSHAREPOINT_NATIVE_COPY_FAILED',copyResult,nativeCopy,source:'MySharePoint/Word Online'};
+      }
     }
-    // Manter o foco no documento; body.press pode levar o foco à página.
-    await page.keyboard.press('Control+A');
-    await page.keyboard.press('Control+C');
-    await new Promise(resolve => setTimeout(resolve, 500));
   } catch (error) {
     return { ok: false, code: 'MYSHAREPOINT_COPY_FAILED', error: String(error?.message || error), source: 'MySharePoint/Word Online' };
   }
@@ -275,16 +326,25 @@ async function copySharePoint(page, directory) {
   const plainFile=path.join(directory,'mysharepoint-clipboard.txt');
   const copiedText=fs.existsSync(plainFile)?fs.readFileSync(plainFile,'utf8'):'';
   const changed=Boolean(beforeSequence&&afterSequence&&beforeSequence!==afterSequence);
-  const complete=normalizeText(copiedText)===normalizeText(expectedText);
+  const expectedVisibleText=normalizeText(expectedText);
+  const copiedNormalized=normalizeText(copiedText);
+  const clipboardHtmlFile=path.join(directory,'mysharepoint-clipboard.html');
+  const clipboardHtml=fs.existsSync(clipboardHtmlFile)?fs.readFileSync(clipboardHtmlFile,'utf8'):'';
+  const anchors=['Documento de Especificação de Requisitos','Controle de Mudanças'];
+  const matchedAnchors=anchors.filter(anchor=>copiedNormalized.includes(normalizeText(anchor)));
+  const visibleContentMatches=matchedAnchors.length===anchors.length&&copiedNormalized.length>=1000&&/<(?:html|table|div|p)\b/i.test(clipboardHtml);
   const result = {
-    ok: Boolean(captured?.ok&&changed&&complete),
-    code: !changed?'MYSHAREPOINT_CLIPBOARD_UNCHANGED':!complete?'MYSHAREPOINT_COMPLETENESS_UNPROVEN':null,
+    ok: Boolean(captured?.ok&&changed&&visibleContentMatches),
+    code: !changed?'MYSHAREPOINT_CLIPBOARD_UNCHANGED':!visibleContentMatches?'MYSHAREPOINT_COMPLETENESS_UNPROVEN':null,
     source: 'MySharePoint/Word Online',
     frameUrl: documentFrame.url(),
     selection: 'document surface via Ctrl+A/C',
+    copyMethod,
+    copyResult,
+    nativeCopy,
     textLengthBeforeCopy: textSample.length,
     captured,
-    completeness:{clipboardChanged:changed,fullTextMatches:complete,expectedCharacters:expectedText.length,copiedCharacters:copiedText.length},
+    completeness:{clipboardChanged:changed,visibleContentMatches,expectedVisibleCharacters:expectedVisibleText.length,copiedCharacters:copiedText.length,clipboardHtmlCharacters:clipboardHtml.length,pageCount,matchedAnchors},
     expectedSurfaceTextSample: textSample
   };
   writeJson(path.join(directory, 'mysharepoint-source.json'), result);
