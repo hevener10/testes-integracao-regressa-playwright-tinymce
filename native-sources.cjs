@@ -10,6 +10,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const EXCEL_FILE = 'C:/Users/pereirah/OneDrive - STJ- Superior Tribunal de Justiça/Documentos/Teste tabela no informações.xlsx';
+const EXCEL_WORKBOOK_NAME = '1 - Teste tabela no informações.xlsx';
 const WORD_URL = 'https://stjjus-my.sharepoint.com/:w:/r/personal/pereirah_stj_jus_br/_layouts/15/doc2.aspx?sourcedoc=%7BECF2D15A-3133-4318-8B45-FB86FA3901DA%7D&file=DER_OS98-2026-10_Erick_Gaspar_SPRINT_01%20-%20Copiar.docx&action=default&mobileredirect=true';
 
 function writeJson(file, value) {
@@ -165,9 +166,10 @@ function copyExcel(directory) {
 Add-Type -AssemblyName System.Windows.Forms
 $path = ${psQuote(EXCEL_FILE)}
 $name = [IO.Path]::GetFileName($path)
+$expectedNames = @($name, ${psQuote(EXCEL_WORKBOOK_NAME)})
 $excel = $null
 try { $excel = [Runtime.InteropServices.Marshal]::GetActiveObject('Excel.Application') } catch { throw 'EXCEL_APPLICATION_NOT_FOUND' }
-$book = @($excel.Workbooks | Where-Object { $_.Name -eq $name -or $_.FullName -eq $path }) | Select-Object -First 1
+$book = @($excel.Workbooks | Where-Object { $expectedNames -contains $_.Name -or $_.FullName -eq $path }) | Select-Object -First 1
 if (-not $book) { throw 'EXCEL_WORKBOOK_NOT_OPEN' }
 $book.Activate()
 $sheet = $book.Worksheets.Item(1)
@@ -204,11 +206,20 @@ $ws.SendKeys('^o')
 Start-Sleep -Milliseconds 400
 $ws.SendKeys('^v')
 $ws.SendKeys('{ENTER}')
-Start-Sleep -Milliseconds 1200
-$ws.SendKeys('^a')
-Start-Sleep -Milliseconds 100
-$ws.SendKeys('^c')
-Start-Sleep -Milliseconds 350
+$expected = ([IO.File]::ReadAllText($file)).Replace(([string][char]13 + [string][char]10), [string][char]10)
+$deadline = [DateTime]::UtcNow.AddSeconds(12)
+$copied = $false
+while ([DateTime]::UtcNow -lt $deadline) {
+  Start-Sleep -Milliseconds 300
+  $ws.AppActivate($p.Id) | Out-Null
+  $ws.SendKeys('^a')
+  Start-Sleep -Milliseconds 100
+  $ws.SendKeys('^c')
+  Start-Sleep -Milliseconds 250
+  $actual = [Windows.Forms.Clipboard]::GetText().Replace(([string][char]13 + [string][char]10), [string][char]10)
+  if ($actual -eq $expected) { $copied = $true; break }
+}
+if (-not $copied) { throw 'NOTEPAD_CLIPBOARD_TIMEOUT' }
 Write-Output 'COPIED_NOTEPAD_TEXT'
 `;
   const result = encodedPowerShell(script, { windowsHide: false });
@@ -216,7 +227,7 @@ Write-Output 'COPIED_NOTEPAD_TEXT'
   const clipboardFile = path.join(directory, 'notepad-clipboard.txt');
   const actual = fs.existsSync(clipboardFile) ? fs.readFileSync(clipboardFile, 'utf8') : null;
   const matches = actual !== null && actual.replace(/\r\n/g, '\n') === text.replace(/\r\n/g, '\n');
-  return { ...result, ok: result.ok && matches, code: result.ok && !matches ? 'NOTEPAD_CLIPBOARD_MISMATCH' : null, captured, source: 'Bloco de Notas', sourceFile, expectedText: text };
+  return { ...result, ok: result.ok && matches, code: result.ok ? (!matches ? 'NOTEPAD_CLIPBOARD_MISMATCH' : null) : (result.error || 'NOTEPAD_COPY_FAILED'), captured, source: 'Bloco de Notas', sourceFile, expectedText: text };
 }
 
 function copyWord(directory, options = {}) {

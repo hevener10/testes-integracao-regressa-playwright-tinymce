@@ -11,6 +11,36 @@ async function frame(page) {
   assert.ok(result, 'frame real indisponível');
   return result;
 }
+async function positionAtDocumentEnd(page) {
+  const f = await frame(page);
+  return f.evaluate(() => {
+    const editor = window.parent.tinymce.activeEditor;
+    if (editor.getDoc() !== document || !document.body.isContentEditable) throw new Error('EDITOR_NOT_EDITABLE');
+    editor.focus();
+    const range = document.createRange();
+    range.selectNodeContents(document.body);
+    range.collapse(false);
+    editor.selection.setRng(range);
+    const current = editor.selection.getRng();
+    const tail = document.createRange();
+    tail.selectNodeContents(document.body);
+    tail.setStart(current.endContainer, current.endOffset);
+    const remaining = tail.cloneContents();
+    const significant = [...remaining.querySelectorAll('*')].filter(element =>
+      !element.closest('[data-mce-bogus],[data-documento-paginacao],[data-documento-selecao-paginada]')
+      && element.getAttribute('aria-hidden') !== 'true');
+    return {
+      focused: document.hasFocus(), collapsed: current.collapsed,
+      container: current.startContainer.nodeName, offset: current.startOffset,
+      trailingText: remaining.textContent.trim().length,
+      trailingElements: significant.map(element => element.tagName),
+      trailingContent: significant.filter(element => /^(TABLE|IMG|BR)$/.test(element.tagName)).length,
+      insideTable: !!editor.dom.getParent(current.startContainer, 'table'),
+      tables: document.body.querySelectorAll('table').length
+    };
+  });
+}
+
 async function read(page) {
   const f=await frame(page);
   return f.evaluate(() => {
@@ -27,6 +57,7 @@ async function read(page) {
       clone.querySelectorAll('br').forEach(br=>br.replaceWith(document.createTextNode(' ')));
       return (clone.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
     };
+    const selectedCells = new Set(editor.model.table.getSelectedCells());
     const tables = [...editor.getBody().querySelectorAll('table')].map((table, ti) => {
       const rows = [...table.rows].filter(r => r.closest('table') === table);
       const grid = [], cells = [];
@@ -40,7 +71,7 @@ async function read(page) {
             rowspan: cell.rowSpan, colspan: cell.colSpan, text: normalizedText(cell),
             rect, style: { fontFamily: style.fontFamily, fontSize: style.fontSize, textAlign: style.textAlign,
               verticalAlign: style.verticalAlign, borders: [style.borderTop, style.borderRight, style.borderBottom, style.borderLeft] },
-            selected: editor.model.table.getSelectedCells().includes(cell),
+            selected: selectedCells.has(cell),
             visualSelected: cell.hasAttribute('data-mce-selected'),
             background: style.backgroundColor, selectedShadow: style.boxShadow };
           for (let r = ri; r < ri + cell.rowSpan; r++) {
@@ -186,4 +217,4 @@ async function exercise(page,dir,capture,check) {
   await cellLocator(f,tail).evaluate(e=>e.scrollIntoView({block:'center',inline:'nearest'})); await capture('selection-after-split-bottom');
   return redone;
 }
-module.exports={frame,read,save,structural,assertSame,exercise,normalize};
+module.exports={frame,positionAtDocumentEnd,read,save,structural,assertSame,exercise,normalize};

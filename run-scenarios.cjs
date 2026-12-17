@@ -8,6 +8,7 @@ const editor=require('./editor-checks.cjs');
 const sources=require('./native-sources.cjs');
 const {startRecording}=require('./evidence.cjs');
 const {auditPdf}=require('./pdf-audit.cjs');
+const {compareSemanticHtml}=require('./semantic-html.cjs');
 const runId=new Date().toISOString().replace(/[:.]/g,'-');
 const root=path.resolve(__dirname,'output',runId);
 const allowGenerate=process.env.ALLOW_GENERATE==='true';
@@ -23,20 +24,6 @@ const userParagraph='Bom dia, cara eu ajustei o editor e subi pra hom testa pra 
 const note=Array(5).fill(userParagraph).join('\r\n');
 const json=(file,value)=>fs.writeFileSync(file,JSON.stringify(value,null,2));
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
-const canonicalHtml=value=>String(value||'')
-  .replace(/\s+xmlns="http:\/\/www\.w3\.org\/1999\/xhtml"/gi,'')
-  .replace(/<([a-z][\w-]*)([^>]*?)\s*\/>/gi,'<$1$2>')
-  .replace(/&nbsp;/gi,'\u00a0')
-  .replace(/\r\n/g,'\n');
-async function canonicalHtmlText(page,html){
-  return page.evaluate(markup=>{
-    const doc=new DOMParser().parseFromString(markup,'text/html');
-    const clone=doc.body.cloneNode(true);
-    clone.querySelectorAll('p,div,li,tr,h1,h2,h3,h4,h5,h6').forEach(block=>block.appendChild(doc.createTextNode(' ')));
-    clone.querySelectorAll('br').forEach(br=>br.replaceWith(doc.createTextNode(' ')));
-    return (clone.textContent||'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
-  },html);
-}
 function checkFor(result){return (id,action)=>{
   try{action();result.checks.push({id,status:'Aprovado'});return true;}
   catch(e){result.checks.push({id,status:'Reprovado',message:e.message});return false;}
@@ -124,12 +111,29 @@ async function copy(kind,state,dir){
   const result=await sources.copySharePoint(page,dir);
   return {...result,openedByRunner,pageUrl:page.url()};
 }
-async function paste(page,notFirst){
+async function paste(page,dir,kind,before){
   await page.bringToFront();
-  const f=await editor.frame(page),body=f.locator('body');
-  await body.click({position:{x:10,y:10}});await body.press('Control+End');
-  if(notFirst)await body.press('ArrowDown');
-  await body.press('Control+V');await page.waitForTimeout(1800);
+  const f=await editor.frame(page);
+  const position=await editor.positionAtDocumentEnd(page);
+  json(path.join(dir,kind+'-cursor.json'),position);
+  const residual=position.trailingElements||[];
+  if(!position.focused || !position.collapsed || position.insideTable || position.trailingText ||
+    residual.some(tag=>tag!=='BR') || residual.length>1){
+    throw new Error('CURSOR_NOT_AT_DOCUMENT_END: '+kind);
+  }
+  await page.keyboard.press('Control+V');
+  const deadline=Date.now()+30000;
+  let previous;
+  while(Date.now()<deadline){
+    const current=await f.evaluate(()=>{
+      const host=window.parent.document.querySelector('app-template-editor');
+      return document.body.isContentEditable ? window.parent.ng.getComponent(host).obterConteudoDocumento() : null;
+    });
+    if(current && current!==before.html && current===previous)return;
+    previous=current;
+    await page.waitForTimeout(250);
+  }
+  throw new Error('PASTE_NOT_STABLE: '+kind);
 }
 async function clipboardUndoRedo(page,before,after,dir,kind,capture,check){
   await page.getByRole('button',{name:'Desfazer',exact:true}).click();await page.waitForTimeout(900);
@@ -166,7 +170,7 @@ async function perform(state,scenario){
         await capture(`blocked-${kind}`);break;
       }
       const profile=await clipboardProfile(page,dir,kind);
-      await paste(page,completedSources>0);
+      await paste(page,dir,kind,before);
       const after=await editor.save(page,dir,`after-${kind}`);
       sourceAssertions(check,kind,profile,before,after);completedSources++;
       await capture(`after-${kind}`);
@@ -201,10 +205,9 @@ async function perform(state,scenario){
       serialized=recoveredSerialized;
       preview=await app.preview(page,dir);
     }
-    const previewPayloadMatches=scenario.id==='CT-03'
-      ? await canonicalHtmlText(page,preview.requestBody.html)===await canonicalHtmlText(page,serialized)
-      : canonicalHtml(preview.requestBody.html)===canonicalHtml(serialized);
-    check('preview-payload-is-consolidated',()=>assert.equal(previewPayloadMatches,true));
+    const previewSemantic=await compareSemanticHtml(page,serialized,preview.requestBody.html);
+    json(path.join(dir,'preview-semantic-comparison.json'),previewSemantic);
+    check('preview-payload-is-consolidated',()=>assert.equal(previewSemantic.equal,true));
     result.preview=preview.metadata;
     const audit=await auditPdf(preview.pdf,dir,{expectedText:stateBefore.text,expectedDates:[...new Set(stateBefore.dates)],expectedCells:stateBefore.tables.flatMap(t=>t.cells.map(c=>c.text)),expectedTables:stateBefore.tables.map(t=>({rows:t.rows,columns:t.columns}))});
     check('preview-a4',()=>assert.ok(audit.pages.length&&audit.pages.every(p=>p.a4)));
@@ -214,10 +217,9 @@ async function perform(state,scenario){
     await capture('preview');await app.back(page);
     const after=await editor.save(page,dir,'after-preview-return');await capture('after-preview-return');
     check('preview-return-structure',()=>editor.assertSame(stateBefore,after));
-    const previewReturnMatches=scenario.id==='CT-03'
-      ? await canonicalHtmlText(page,stateBefore.html)===await canonicalHtmlText(page,after.html)
-      : canonicalHtml(stateBefore.html)===canonicalHtml(after.html);
-    check('preview-return-serialized',()=>assert.equal(previewReturnMatches,true));
+    const returnSemantic=await compareSemanticHtml(page,stateBefore.html,after.html);
+    json(path.join(dir,'preview-return-semantic-comparison.json'),returnSemantic);
+    check('preview-return-serialized',()=>assert.equal(returnSemantic.equal,true));
     if(allowGenerate && completedSources===scenario.sources.length){
       console.log(`${scenario.id}: geração e juntada autorizada`);
       const generation=await app.generate(page,dir);result.generation=generation.metadata;
