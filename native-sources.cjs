@@ -230,6 +230,39 @@ Write-Output 'COPIED_NOTEPAD_TEXT'
   return { ...result, ok: result.ok && matches, code: result.ok ? (!matches ? 'NOTEPAD_CLIPBOARD_MISMATCH' : null) : (result.error || 'NOTEPAD_COPY_FAILED'), captured, source: 'Bloco de Notas', sourceFile, expectedText: text };
 }
 
+// O arquivo pertence à máquina remota. Só o nome faz parte do protocolo.
+async function requestRdsCopy(sourceFile) {
+  const file = path.win32.basename(sourceFile);
+  if (!file.trim() || file.length > 255 || /[<>:"|?*\x00-\x1f]|[. ]$/.test(file)) {
+    return { ok: false, code: 'RDS_INVALID_FILENAME' };
+  }
+  const command = 'Copiar Conteudo do arquivo ' + file;
+  const { execFile } = require('node:child_process');
+  const args = ['-NoProfile', '-NonInteractive', '-Sta', '-ExecutionPolicy', 'Bypass',
+    '-File', path.join(__dirname, 'rds-notepad.ps1')];
+  return new Promise(resolve => {
+    execFile('powershell.exe', args, {
+      windowsHide: true, timeout: 20000, env: { ...process.env, CT06_COMMAND: command }
+    }, (error, stdout) => {
+      if (!error) {
+        try {
+          const { sequence, sentAt, requestTime } = JSON.parse(stdout);
+          if (sequence > 0 && sentAt && /^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(requestTime)) {
+            const request = `${requestTime} - ${command}`;
+            return resolve({
+              ok: true, sequence, sentAt, requestTime, requestLength: request.length,
+              requestHash: require('node:crypto').createHash('sha256').update(request).digest('hex')
+            });
+          }
+        } catch { /* Não registrar a saída do processo ou o nome do arquivo. */ }
+      }
+      const codes = { 2: 'RDS_NOTEPAD_NOT_FOUND', 3: 'RDS_NOTEPAD_FOCUS_LOST',
+        4: 'RDS_REQUEST_CLIPBOARD_NOT_CONFIRMED', 5: 'RDS_NOTEPAD_TEXT_MISMATCH' };
+      resolve({ ok: false, code: codes[error?.code] || 'RDS_REQUEST_FAILED' });
+    });
+  });
+}
+
 function copyWord(directory, options = {}) {
   fs.mkdirSync(directory, { recursive: true });
   const url = options.url || WORD_URL;
@@ -369,6 +402,7 @@ module.exports = {
   captureClipboard,
   copyExcel,
   copyNotepad,
+  requestRdsCopy,
   copyWord,
   copySharePoint
 };

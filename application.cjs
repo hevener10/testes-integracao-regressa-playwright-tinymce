@@ -6,21 +6,120 @@ const auth = require('C:/Users/pereirah/.codex/skills/login-judiciaria-local/scr
 const PROCESS_NUMBER='202304017207';
 const URL='http://localhost:4200/processo/59520/202304017207';
 const json=(file,value)=>fs.writeFileSync(file,JSON.stringify(value,null,2));
-async function connect(){
-  const session=await auth.connect();
-  const page=session.context.pages().find(p=>p.url().startsWith(URL));
-  assert.ok(page,'aba local real não encontrada');page.setDefaultTimeout(10000);page.setDefaultNavigationTimeout(10000);
-  let meta=await auth.inspect(page);
-  if(!meta.ready){
-    for(const source of session.context.pages().filter(p=>p.url().startsWith(auth.HOM+'/'))){
-      try{if((await auth.inspect(source)).ready){await auth.transfer(source,page);await page.reload({waitUntil:'domcontentloaded'});break;}}catch{}
+const target=new globalThis.URL(URL);
+const apiPath='/api/judiciaria/tipo-documento/listar';
+function targetPage(page){
+  const current=new globalThis.URL(page.url());
+  return !current.username && !current.password && current.origin===target.origin
+    && current.pathname.replace(/\/$/,'')===target.pathname;
+}
+function blocked(code,message){
+  return Object.assign(new Error(message),{code,category:'ambiente'});
+}
+function checkTarget(page){
+  if(page.isClosed()||!targetPage(page))
+    throw blocked('LOCAL_TARGET_OPEN_FAILED','a aba foi fechada ou redirecionada para fora do processo esperado.');
+}
+async function preparePage(context,report,existing){
+  let page=existing;
+  report.angularShell=false;
+  try{
+    if(!page){
+      page=await context.newPage();
+      report.pageOpenedByRunner=true;
     }
-    meta=await auth.inspect(page);
+    if(!existing||report.transferred){
+      const options={waitUntil:'domcontentloaded',timeout:30000};
+      const response=existing?await page.reload(options):await page.goto(URL,options);
+      report.frontendStatus=response?.status()??null;
+      checkTarget(page);
+      if(!response?.ok())throw blocked('LOCAL_FRONTEND_UNAVAILABLE','o frontend local não retornou uma página HTTP válida.');
+    }
+  }catch(error){
+    if(error.category==='ambiente')throw error;
+    if(/net::ERR_CONNECTION_(REFUSED|RESET|TIMED_OUT)/.test(error.message))
+      throw blocked('LOCAL_FRONTEND_UNAVAILABLE','verifique o frontend em http://localhost:4200.');
+    throw blocked('LOCAL_TARGET_OPEN_FAILED','não foi possível abrir a aba do processo local.');
   }
-  assert.equal(meta.ready,true,'sessão local não está pronta: renovar pelo portal homolog via skill');
-  const api=await auth.verifyApi(page,'/api/judiciaria/tipo-documento/listar');
-  assert.equal(api.ok,true,`GET autenticado falhou: HTTP ${api.status}`);
-  return {...session,page,metadata:meta,api};
+  page.setDefaultTimeout(10000);page.setDefaultNavigationTimeout(10000);
+  try{await page.locator('app-root[ng-version]').waitFor({state:'attached',timeout:15000});}
+  catch{
+    checkTarget(page);
+    throw blocked('LOCAL_TARGET_SHELL_NOT_READY','o Angular não inicializou na aba do processo em 15 s.');
+  }
+  checkTarget(page);
+  report.angularShell=true;
+  return page;
+}
+async function inspectLocal(page,report){
+  checkTarget(page);
+  let meta;
+  try{meta=await auth.inspect(page);}
+  catch{throw blocked('LOCAL_SESSION_INSPECTION_FAILED','verifique a sessão local e a configuração de login.');}
+  const {hasToken,accessValid,issuerMatches,clientMatches,loginMatches,localMatches}=meta;
+  report.localSession={hasToken,accessValid,issuerMatches,clientMatches,loginMatches,localMatches};
+  report.localSessionReady=meta.ready;
+  return meta;
+}
+async function prepareSession(context,page,report){
+  const meta=await inspectLocal(page,report);
+  if(meta.ready)return meta;
+  const sources=context.pages().filter(p=>p.url().startsWith(auth.HOM+'/'));
+  report.homologPageFound=sources.length>0;
+  if(!sources.length)throw blocked('HOMOLOG_SESSION_NOT_FOUND','abra o portal de homologação e autentique-se no local configurado.');
+  report.homologReady=false;
+  for(const source of sources){
+    let origin;
+    try{origin=await auth.inspect(source);}
+    catch{report.homologInspectionFailed=true;continue;}
+    if(!origin.ready)continue;
+    report.homologReady=true;
+    checkTarget(page);
+    try{await auth.transfer(source,page);}
+    catch{throw blocked('LOCAL_SESSION_TRANSFER_FAILED','falha ao preparar a sessão local a partir da homologação.');}
+    report.transferred=true;
+    await preparePage(context,report,page);
+    const updated=await inspectLocal(page,report);
+    if(updated.ready)return updated;
+    break;
+  }
+  const local=report.localSession;
+  let reason='sessão ausente, expirada ou incompatível';
+  if(local.accessValid&&local.issuerMatches&&local.clientMatches){
+    if(!local.loginMatches)reason='login divergente';
+    else if(!local.localMatches)reason='local de atividade divergente';
+  }
+  throw blocked('LOCAL_SESSION_NOT_READY',reason+' em localhost. Confira o login e o local de atividade configurados em homologação.');
+}
+async function connect(){
+  const report={targetUrl:URL,cdpConnected:false,pageOpenedByRunner:false,frontendStatus:null,
+    angularShell:false,localSessionReady:null,homologPageFound:null,homologReady:null,transferred:false,authenticatedGet:null};
+  try{
+    const session=await auth.connect();
+    report.cdpConnected=true;
+    const {context}=session;
+    const page=await preparePage(context,report,context.pages().find(targetPage));
+    const metadata=await prepareSession(context,page,report);
+    checkTarget(page);
+    let api;
+    try{api=await auth.verifyApi(page,apiPath);}
+    catch{throw blocked('AUTHENTICATED_LOCAL_GET_FAILED','não foi possível validar o GET autenticado local.');}
+    report.authenticatedGet={path:apiPath,status:api.status,json:api.json,bearerSent:api.bearerSent};
+    if(!api.ok||!api.bearerSent)throw blocked('AUTHENTICATED_LOCAL_GET_FAILED','GET local sem confirmação de Bearer e JSON HTTP 200. HTTP recebido: '+api.status);
+    checkTarget(page);
+    return {...session,page,metadata,api,preflight:{...report,status:'ready',code:null}};
+  }catch(error){
+    let failure=error;
+    if(!report.cdpConnected){
+      failure=error.code==='BROWSER_CONTEXT_AMBIGUOUS'
+        ?blocked('BROWSER_CONTEXT_AMBIGUOUS','o Chromium deve ter exatamente um contexto.')
+        :blocked('CDP_CONNECTION_FAILED','verifique a conexão com o Chromium em 127.0.0.1:9222.');
+    }else if(error.category!=='ambiente'){
+      failure=blocked('AUTOMATION_START_FAILED','falha ao preparar o navegador para a execução.');
+    }
+    failure.preflight={...report,status:'blocked',code:failure.code,message:failure.message};
+    throw failure;
+  }
 }
 async function openModal(page){
   const back=page.getByRole('button',{name:'Voltar a editar documento',exact:true});

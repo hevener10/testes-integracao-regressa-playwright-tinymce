@@ -9,7 +9,6 @@ function ffmpeg() {
   const dir = path.join(root, folder);
   return path.join(dir, fs.readdirSync(dir).find(n => n.startsWith('ffmpeg-')), 'bin/ffmpeg.exe');
 }
-/** Fluxo contínuo de frames reais do Chromium com timestamps, sem máscara ou DOM alterado. */
 async function startRecording(directory, page) {
   const frames = path.join(directory, 'video-frames');
   fs.mkdirSync(frames, { recursive: true });
@@ -62,4 +61,5 @@ async function startRecording(directory, page) {
     }
   };
 }
+
 module.exports = { startRecording };
