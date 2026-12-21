@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "description": "Automação de integração do editor real de documentos da Judiciária",
   "scripts": {
-    "test:scenarios": "node run-scenarios.cjs"
+    "test:scenarios": "node run-scenarios.cjs",
+    "test:ct07": "node -e \"process.env.SCENARIOS='CT-07';require('./run-scenarios.cjs')\""
   },
   "devDependencies": {
     "pdfjs-dist": "^2.11.338"

@@ -9,7 +9,9 @@ const json=(file,value)=>fs.writeFileSync(file,JSON.stringify(value,null,2));
 const target=new globalThis.URL(URL);
 const apiPath='/api/judiciaria/tipo-documento/listar';
 function targetPage(page){
-  const current=new globalThis.URL(page.url());
+  const pageUrl=page.url();
+  if(!globalThis.URL.canParse(pageUrl))return false;
+  const current=new globalThis.URL(pageUrl);
   return !current.username && !current.password && current.origin===target.origin
     && current.pathname.replace(/\/$/,'')===target.pathname;
 }

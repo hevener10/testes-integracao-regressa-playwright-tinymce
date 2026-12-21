@@ -393,6 +393,14 @@ async function perform(state,scenario,round=1){
   return result;
 }
 async function main(){
+  if(requested.some(id=>/^CT-07(?:-|$)/.test(id))){
+    // A regressão textual não executa divisão de tabelas nem juntada, mesmo por engano.
+    assert.ok(requested.every(id=>/^CT-07(?:-[ABCD])?$/.test(id)),
+      'Execute CT-07 separadamente da suíte CT-01 a CT-06.');
+    const results=await require('./ct07-pamela.cjs').run(runId,requested);
+    process.exitCode=results.length && results.every(r=>r.status==='Aprovado')?0:1;
+    return;
+  }
   if(requested.includes('CT-06')){
     assert.ok(['manual','notepad-clipboard'].includes(ct06RequestMode),'CT06_REQUEST_MODE inválido');
     const timeout=Number(process.env.CT06_MANUAL_TIMEOUT_MS||180000);
