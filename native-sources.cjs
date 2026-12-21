@@ -91,14 +91,8 @@ function Save-ClipboardValue([string]$format, [string]$fileName, [string]$encodi
     } elseif ($value -is [byte[]]) {
       $text = [Text.Encoding]::Unicode.GetString($value)
     } else { $text = [string]$value }
-    if ($text -match '(?is)<input[^>]*name\\s*=\\s*["'']?(access_token|refresh_token)["'']?[^>]*value\\s*=\\s*["'']?[A-Za-z0-9._-]{80}|bearer\\s+eyJ[A-Za-z0-9._-]{80}') {
-      $redacted = $fileName + '.redacted.txt'
-      [IO.File]::WriteAllText((Join-Path $dir $redacted), '[REDACTED_SENSITIVE_CLIPBOARD]', [Text.UTF8Encoding]::new($false))
-      $manifest.files[$fileName] = @{ format=$format; redacted=$true; reason='SENSITIVE_TOKEN_PATTERN' }
-      return
-    }
     [IO.File]::WriteAllText((Join-Path $dir $fileName), $text, [Text.UTF8Encoding]::new($false))
-    $manifest.files[$fileName] = @{ format=$format; length=$text.Length; redacted=$false }
+    $manifest.files[$fileName] = @{ format=$format; length=$text.Length }
   } catch { $manifest.files[$fileName] = @{ format=$format; error=$_.Exception.Message } }
 }
 Save-ClipboardValue 'HTML Format' '${safe}-clipboard.html' 'utf8'

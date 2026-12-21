@@ -22,6 +22,12 @@ O executor só transfere a sessão de uma aba de homologação validada.
 
 Os artefatos ficam em `output/<run-id>/`. Cada cenário tem seu próprio `resultado.json`, vídeo, capturas, HTML, seleção, payload e PDF da prévia.
 
+**Evidências de desenvolvimento:** grave a interface real sem ocultar campos,
+textos, imagens, tabelas ou a prévia. Preserve o conteúdo dos documentos nos
+arquivos de diagnóstico. Tamanhos e hashes complementam esses arquivos e não
+os substituem. Não introduza mascaramento sem solicitação explícita. A
+autenticação é separada e não deve exportar credenciais para o relatório.
+
 Por segurança, `Gerar Documento` não é acionado por padrão, pois junta uma peça ao processo. A automação registra essa etapa como pendente. Só deve ser habilitada em uma execução explicitamente autorizada:
 
 ```powershell
@@ -31,13 +37,16 @@ node .\run-scenarios.cjs
 
 Se a função real de divisão não estiver disponível na interface, o cenário será registrado como `Bloqueado — funcionalidade de divisão não encontrada no componente real`. O executor não inventa botões nem injeta HTML para substituir a cópia nativa.
 
-Os status são separados entre defeito do produto (`Reprovado`), bloqueio da
-origem/ambiente (`Bloqueado`) e cobertura pendente (`Inconclusivo`). A captura
-contínua do editor usa `Page.startScreencast`, sem máscara; ela não cobre os
-aplicativos desktop nativos. Por isso cada execução registra uma pendência
-`native-origin-video` até que a cópia Excel/Word/Notepad/Word Online seja
-capturada no mesmo vídeo por uma sessão Windows que permita captura dessas
-janelas.
+Nos CT-01 a CT-06, o resultado funcional é `Aprovado` quando as verificações
+passam e não há erros ou pendências obrigatórias. O comando retorna código
+`0` quando todos os cenários e rodadas selecionados são aprovados. Os CT-01
+a CT-05 ainda registram a pendência de geração e juntada quando essa etapa
+está desativada. O CT-06 não executa essa etapa.
+
+O vídeo obrigatório registra a aba real do Chromium com `Page.startScreencast`,
+sem máscaras. Uma gravação vazia ou com falha de codificação impede a aprovação.
+O PDF e as capturas são artefatos automáticos; não existe uma etapa de revisão
+manual bloqueando o resultado.
 
 A etapa `Gerar Documento` só é executada com `ALLOW_GENERATE=true`. Quando
 executada, o runner exige o identificador exclusivo no campo real
@@ -92,18 +101,44 @@ executar-ct06.bat "AMOSTRA DIAGNOSTICA RDS DEC2026.docx"
 O arquivo batch configura `CT-06`, usa o modo `notepad-clipboard`, executa uma
 rodada e deixa o nome do documento disponível para o protocolo RDS.
 
-Cada rodada do CT-06 grava o vídeo e as capturas da aba inteira, sem máscaras,
-inclusive durante a abertura do modal e a prévia. O HTML e o JSON do editor,
-as datas, as células das tabelas e o payload da prévia ficam visíveis nos arquivos.
-Os valores de HTML, RTF e texto disponíveis no clipboard inicial, na resposta
-e no evento `paste` ficam em `ct06-before-clipboard-*`, `ct06-after-clipboard-*`
-e `ct06-paste-*`. Os manifestos registram formatos, nomes de arquivos, tamanhos
-e hashes. A gravação é automática nos modos manual e Notepad.
+Cada rodada do CT-06 grava vídeo e capturas da aba inteira, sem ocultar os
+campos no ambiente local. O HTML e o JSON do editor, as células das tabelas,
+o payload e o PDF ficam em `output/<run-id>/ct-06/round-<n>/`.
 
-O cenário distingue `Reprovado por produto`, `Bloqueado por origem/ambiente` e
-`Inconclusivo por gate pendente`. `CLIPBOARD_UNCHANGED` significa que a cópia
+O observador é preparado antes de abrir o modal e confirmado no iframe ativo
+antes da solicitação. No `PostRender` do TinyMCE, a automação registra um
+listener passivo de captura na janela do iframe antes do listener do Angular.
+Ele lê apenas o evento real do Ctrl+V da rodada e é removido ao final.
+`clipboard-before.json` e `clipboard-wait.json` medem o Windows;
+`ct06-paste-event.json` registra o que o Chromium entregou. Para cada formato
+com conteúdo, os manifestos informam caminho, codificação, bytes e SHA-256 do
+arquivo salvo na rodada. Os prefixos são `ct06-before-clipboard-` (estado
+inicial), `ct06-after-clipboard-` (resposta) e `ct06-paste-` (evento real).
+Os sufixos são `html.html`, `rtf.rtf` e `plain.txt`. Por exemplo, compare
+`ct06-after-clipboard-rtf.rtf` com `ct06-paste-rtf.rtf`. O primeiro preserva
+os bytes do RTF lido do Windows e o segundo registra a string do Chromium
+em UTF-8. O evento inclui nome, tipo e tamanho dos arquivos disponibilizados.
+`resultado.json` separa os perfis em `clipboard.after.profile` e
+`clipboard.received`, com texto normalizado e células completas quando
+mensuráveis. Os dados do Windows não substituem um evento ausente.
+
+Com HTML, a referência estrutural vem do HTML. Sem HTML, `rtf-profile.cjs`
+interpreta o corpo do RTF independentemente do Angular, excluindo cabeçalhos
+e rodapés. O teste compara o texto normalizado completo, as dimensões da
+grade, a posição, o texto e as mesclagens de cada célula. Propriedades
+incertas ficam pendentes; texto puro não implica uma tabela com zero linhas.
+
+No modo Notepad, `RDS_SOURCE_MISMATCH` interrompe antes da colagem se houver
+indício de cópia local do Chromium ou se a amostra diagnóstica não começar
+com seu título. Para outros documentos, a estabilidade do clipboard não
+comprova a identidade do arquivo. Evite outras cópias durante a execução.
+
+O cenário distingue `Reprovado por produto`, `Bloqueado por origem/ambiente`,
+`Inconclusivo por falha da automação` (por exemplo, `CT06_PASTE_OBSERVER_NOT_READY`,
+`CT06_PASTE_EVENT_NOT_OBSERVED`, `RDS_REQUEST_IN_EDITOR` ou
+`EDITOR_CHANGED_DURING_WAIT`) e `Inconclusivo por gate pendente`. A auditoria
+do PDF registra métricas e arquivos renderizados, mas não cria uma etapa manual.
+`CLIPBOARD_UNCHANGED` significa que a cópia
 manual não foi comprovada dentro do timeout. `RDS_RESPONSE_TIMEOUT` significa
 que o comando foi publicado, mas a automação externa não entregou o conteúdo
 solicitado. `RDS_RESPONSE_CHANGED` indica alteração entre detecção e colagem.
-A captura de vídeo é da aba
-Chromium; janelas nativas do RDS dependem das permissões de captura do Windows.

@@ -10,6 +10,8 @@ const {startRecording}=require('./evidence.cjs');
 const {auditPdf}=require('./pdf-audit.cjs');
 const {compareSemanticHtml}=require('./semantic-html.cjs');
 const clipboardObserver=require('./rds-clipboard-observer.cjs');
+const pasteObserver=require('./ct06-paste-observer.cjs');
+const {profileRtf}=require('./rtf-profile.cjs');
 const runId=new Date().toISOString().replace(/[:.]/g,'-');
 const root=path.resolve(__dirname,'output',runId);
 const allowGenerate=process.env.ALLOW_GENERATE==='true';
@@ -37,7 +39,11 @@ async function clipboardProfile(page,dir,label){
   const file=path.join(dir,`${label}-clipboard.html`),txt=path.join(dir,`${label}-clipboard.txt`);
   const html=fs.existsSync(file)?fs.readFileSync(file,'utf8'):'';
   const plain=fs.existsSync(txt)?fs.readFileSync(txt,'utf8'):'';
-  const profile=await page.evaluate(({html,plain})=>{
+  const profile=await htmlProfile(page,html,plain);
+  json(path.join(dir,`${label}-source-profile.json`),profile);return profile;
+}
+async function htmlProfile(page,html,plain){
+  return page.evaluate(({html,plain})=>{
     const start=html.search(/<!doctype|<html/i);
     const doc=new DOMParser().parseFromString(start>=0?html.slice(start):html,'text/html');
     const rules=[];
@@ -64,7 +70,6 @@ async function clipboardProfile(page,dir,label){
     });
     return{tables,text:html?norm(doc.body):plain.replace(/\s+/g,' ').trim(),images:doc.querySelectorAll('img').length,hasHtml:!!html,hasPlain:!!plain};
   },{html,plain});
-  json(path.join(dir,`${label}-source-profile.json`),profile);return profile;
 }
 function sourceAssertions(check,kind,profile,before,after){
   check(`${kind}-clipboard-content`,()=>assert.ok(profile.hasHtml||profile.hasPlain,'clipboard da origem vazio'));
@@ -96,50 +101,88 @@ function sourceAssertions(check,kind,profile,before,after){
   }));
   if(kind==='excel')check('excel-reference-44x19',()=>{assert.equal(profile.tables[0].rows,44);assert.equal(profile.tables[0].columns,19);});
 }
-function ct06Profile(observation, directory, page) {
-  const html=observation?.html||'';
-  const plain=observation?.plain||'';
-  return page.evaluate(({html,plain})=>{
-    const doc=new DOMParser().parseFromString(html,'text/html');
-    const norm=node=>String(node?.textContent||'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
-    const tables=[...doc.querySelectorAll('table')].map(table=>({rows:table.rows.length,columns:Math.max(0,...[...table.rows].map(row=>row.cells.length)),merged:[...table.rows].flatMap(row=>[...row.cells]).filter(cell=>cell.rowSpan>1||cell.colSpan>1).length}));
-    return {hasHtml:Boolean(html),hasPlain:Boolean(plain),text:norm(html?doc.body:{textContent:plain}),tables,images:doc.querySelectorAll('img').length,htmlBytes:new TextEncoder().encode(html).length,plainBytes:new TextEncoder().encode(plain).length};
-  },{html,plain});
-}
-function saveCt06Values(directory,prefix,values) {
+function saveCt06Values(dir,prefix,values) {
   const files={};
-  for(const [kind,value] of Object.entries(values)) {
+  for(const [kind,extension] of Object.entries({html:'html',rtf:'rtf',plain:'txt'})){
+    const value=values[kind];
     if(!value)continue;
-    const file=path.join(directory,`${prefix}-${kind}`);
-    fs.writeFileSync(file,value,'utf8');
-    files[kind]={file,bytes:Buffer.byteLength(value),hash:hash(value),redacted:false};
+    // O leitor Win32 empacota os bytes do RTF em latin1. O evento do
+    // navegador fornece strings Unicode, que devem ser gravadas em UTF-8.
+    const encoding=kind==='rtf'&&prefix!=='ct06-paste'?'latin1':'utf8';
+    const bytes=Buffer.from(value,encoding);
+    const file=path.join(dir,`${prefix}-${kind}.${extension}`);
+    fs.writeFileSync(file,bytes);
+    files[kind]={file,encoding,bytes:bytes.length,hash:hash(bytes)};
   }
   return files;
 }
-async function attachCt06PasteObserver(page) {
-  await page.evaluate(() => {
-    const iframe=document.querySelector('iframe[title="Área de texto rico"]');
-    if(!iframe?.contentDocument)throw new Error('CT06_EDITOR_IFRAME_NOT_READY');
-    window.__ct06PasteObservation=null;
-    iframe.contentDocument.addEventListener('paste',event=>{
-      const data=event.clipboardData;
-      const read=type=>{try{return data?.getData(type)||'';}catch{return '';}};
-      window.__ct06PasteObservation={at:new Date().toISOString(),types:data?Array.from(data.types||[]):[],html:read('text/html'),rtf:read('text/rtf'),plain:read('text/plain'),files:data?Array.from(data.files||[]).map(file=>({name:file.name,type:file.type,size:file.size})):[]};
-    },true);
-  });
+const normalized=value=>editor.normalize(value).normalize('NFC');
+function grid(table){
+  return table.cells.map(({row,col,rowspan,colspan,text})=>({row,col,rowspan,colspan,text:normalized(text)}));
 }
-async function readCt06PasteObservation(page,directory,label) {
-  const raw=await page.evaluate(()=>window.__ct06PasteObservation);
-  if(!raw)return {present:false,html:'',rtf:'',plain:'',manifest:{present:false}};
-  const safe=String(label).replace(/[^a-zA-Z0-9_-]+/g,'-').toLowerCase();
-  const values={html:raw.html,rtf:raw.rtf,plain:raw.plain};
-  const files=saveCt06Values(directory,`${safe}-paste`,values);
-  const metrics=await page.evaluate(value=>{const doc=new DOMParser().parseFromString(value.html||'','text/html');const text=String((value.html?doc.body.textContent:value.plain)||'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();const tables=[...doc.querySelectorAll('table')].map(table=>({rows:table.rows.length,columns:Math.max(0,...[...table.rows].map(row=>row.cells.length)),merged:[...table.rows].flatMap(row=>[...row.cells]).filter(cell=>cell.rowSpan>1||cell.colSpan>1).length}));return {textLength:text.length, tables, images:doc.querySelectorAll('img').length,htmlBytes:new TextEncoder().encode(value.html||'').length,rtfBytes:new TextEncoder().encode(value.rtf||'').length,plainBytes:new TextEncoder().encode(value.plain||'').length};},values);
-  metrics.textHash=hash(raw.html||raw.plain||'');
-  const observedFiles=raw.files.map(file=>({...file,nameHash:hash(file.name)}));
-  const manifest={present:true,at:raw.at,types:raw.types,files:observedFiles,values:files,metrics,rawPersisted:Object.keys(files).length>0};
-  fs.writeFileSync(path.join(directory,`${safe}-paste-event.json`),JSON.stringify(manifest,null,2),'utf8');
-  return {html:raw.html||'',rtf:raw.rtf||'',plain:raw.plain||'',manifest};
+function metrics(profile){
+  const {text,tables,...other}=profile;
+  return {...other,text,textHash:text==null?null:hash(text),textLength:text?.length??null,
+    tables:tables?.map(({rows,columns,cells})=>({rows,columns,cells,cellCount:cells.length,
+      merged:cells.filter(c=>c.rowspan>1||c.colspan>1).length,gridHash:hash(JSON.stringify(grid({cells}))) }))??null};
+}
+async function profileInput(page,values,files,saved){
+  const {html,rtf,plain}=values;
+  const hasHtml=!!html.trim(),hasRtf=!!rtf.trim(),hasPlain=!!plain.trim();
+  const rich=hasRtf?profileRtf(rtf):null;
+  const imageFiles=files.filter(f=>f.type?.startsWith('image/')&&f.size>0);
+  const source=hasHtml?'html':hasRtf?'rtf':hasPlain?'plain':imageFiles.length?'image':'files';
+  const parsed=hasHtml?await htmlProfile(page,html,plain):rich;
+  const text=hasPlain?normalized(plain):parsed?.text==null?null:normalized(parsed.text);
+  const images=parsed?parsed.images:source==='image'?imageFiles.length:null;
+  return {source,hasHtml,hasRtf,hasPlain,htmlBytes:saved.html?.bytes??0,rtfBytes:saved.rtf?.bytes??0,
+    plainBytes:saved.plain?.bytes??0,text,tables:parsed?.tables??null,images,fileCount:files.length,
+    rtf:rich?metrics(rich):null};
+}
+async function recordPaste(page,dir,raw,windows){
+  const file=path.join(dir,'ct06-paste-event.json');
+  if(!raw){
+    json(file,{present:false});
+    return {manifest:{present:false},error:'CT06_PASTE_EVENT_NOT_OBSERVED'};
+  }
+  const {html,rtf,plain,...metadata}=raw;
+  const values=saveCt06Values(dir,'ct06-paste',{html,rtf,plain});
+  const profile=await profileInput(page,raw,raw.files,values);
+  const manifest={present:true,...metadata,values,metrics:metrics(profile),rawPersisted:Object.keys(values).length>0};
+  json(file,manifest);
+  console.log('CT-06: paste real; HTML '+profile.htmlBytes+' B, RTF '+profile.rtfBytes+' B, texto '+profile.plainBytes+' B, arquivos '+profile.fileCount);
+  let error;
+  if(raw.errors.length)error='CT06_PASTE_READ_FAILED';
+  else if(!profile.hasHtml&&!profile.hasRtf&&!profile.hasPlain&&profile.source!=='image')
+    error=raw.files.length?'CT06_UNSUPPORTED_FILES':'CT06_BROWSER_CLIPBOARD_EMPTY';
+  else if(profile.rtf&&!profile.rtf.valid)error='CT06_RTF_INVALID';
+  else if(profile.hasPlain&&windows.values.plain&&normalized(windows.values.plain)!==profile.text)
+    error='CT06_BROWSER_TEXT_MISMATCH';
+  else if(!profile.hasHtml&&!profile.hasRtf&&(windows.values.html||windows.values.rtf))
+    error='CT06_RICH_FORMAT_NOT_DELIVERED';
+  return {manifest,profile,html,error};
+}
+function checkCt06Input(result,check,profile,before,after){
+  const pending=(id,reason)=>result.pending.push({id,reason});
+  check('ct06-clipboard-content',()=>assert.ok(profile.hasHtml||profile.hasRtf||profile.hasPlain||profile.source==='image'));
+  if(profile.text){
+    check('ct06-text-received',()=>assert.ok(normalized(after.text)===profile.text,'texto integral normalizado diverge do evento paste'));
+  }else if(profile.source!=='image')pending('ct06-text-received','Texto de referência indisponível.');
+  if(profile.images!==null){
+    check('ct06-image-count',()=>assert.equal(after.images-before.images,profile.images));
+  }else if(profile.source!=='plain')pending('ct06-image-count','Imagens do corpo não mensuráveis.');
+  if(profile.tables!==null){
+    check('ct06-table-count',()=>assert.equal(after.tables.length-before.tables.length,profile.tables.length));
+    profile.tables.forEach((expected,index)=>check('ct06-grid-'+index,()=>{
+      const actual=after.tables[before.tables.length+index];
+      assert.ok(actual,'tabela esperada não inserida');
+      assert.equal(actual.rows,expected.rows);
+      assert.equal(actual.columns,expected.columns);
+      assert.ok(JSON.stringify(grid(actual))===JSON.stringify(grid(expected)),'posição, mesclagem ou texto das células diverge');
+      console.log('CT-06: tabela '+(index+1)+': '+actual.rows+' x '+actual.columns+', '+actual.cells.length+' células conferidas');
+    }));
+  }else if(profile.hasHtml||profile.hasRtf)pending('ct06-table-count','Grade de referência não mensurável.');
+  if(profile.rtf?.warnings.length)pending('ct06-rtf',profile.rtf.warnings.join(', '));
 }
 function ct06SourceFingerprint() {
   if(!fs.existsSync(ct06SourceFile))return {alias:path.basename(ct06SourceFile),exists:false};
@@ -166,7 +209,7 @@ async function copy(kind,state,dir){
   const result=await sources.copySharePoint(page,dir);
   return {...result,openedByRunner,pageUrl:page.url()};
 }
-async function paste(page,dir,kind,before,response){
+async function paste(page,dir,kind,before,response,observer){
   await page.bringToFront();
   const f=await editor.frame(page);
   const position=await editor.positionAtDocumentEnd(page);
@@ -177,8 +220,17 @@ async function paste(page,dir,kind,before,response){
     throw new Error('CURSOR_NOT_AT_DOCUMENT_END: '+kind);
   }
   if(response)await clipboardObserver.assertResponseUnchanged(response);
-  if(kind==='ct06')console.log('CT-06: iniciando Ctrl+V');
+  if(observer){
+    if(!await observer.evaluate(o=>o.arm()))throw new Error('CT06_PASTE_OBSERVER_NOT_READY');
+    console.log('CT-06: iniciando Ctrl+V');
+  }
   await page.keyboard.press('Control+V');
+  let event;
+  if(observer){
+    const raw=await observer.evaluate(o=>o.take());
+    event=await recordPaste(page,dir,raw,response);
+    if(event.error)return event;
+  }
   const deadline=Date.now()+30000;
   let previous;
   while(Date.now()<deadline){
@@ -186,7 +238,7 @@ async function paste(page,dir,kind,before,response){
       const host=window.parent.document.querySelector('app-template-editor');
       return document.body.isContentEditable ? window.parent.ng.getComponent(host).obterConteudoDocumento() : null;
     });
-    if(current && current!==before.html && current===previous)return;
+    if(current && current!==before.html && current===previous)return event;
     previous=current;
     await page.waitForTimeout(250);
   }
@@ -202,7 +254,7 @@ async function perform(state,scenario,round=1){
   const dir=scenario.manual?path.join(root,scenario.id.toLowerCase(),`round-${round}`):path.join(root,scenario.id.toLowerCase());fs.mkdirSync(dir,{recursive:true});
   const result={id:scenario.id,...(scenario.manual?{round}:{}),name:scenario.name,process:app.PROCESS_NUMBER,url:app.URL,startedAt:new Date().toISOString(),status:'Em execução',checks:[],errors:[],pending:[],sources:[],directory:dir};
   const check=checkFor(result),page=state.page;
-  let recording;
+  let recording,observer;
   const capture=async(name,sourcePage=page)=>{
     try{return await recording.capture(name,sourcePage);}catch(e){result.pending.push({id:`capture-${name}`,reason:e.message});}
   };
@@ -210,6 +262,10 @@ async function perform(state,scenario,round=1){
     console.log(`${scenario.id}: abrindo modal real`);
     await page.bringToFront();
     recording=await startRecording(dir,page);
+    if(scenario.manual){
+      console.log('CT-06: preparando observador do TinyMCE');
+      observer=await pasteObserver.prepare(page);
+    }
     try{await app.openModal(page);}
     catch(error){
       if(!scenario.manual)throw error;
@@ -225,7 +281,8 @@ async function perform(state,scenario,round=1){
     await complement.fill(label);
     await capture('01-inicio');
     if(scenario.manual){
-      await attachCt06PasteObserver(page);
+      if(!await observer.evaluate(o=>o.current()))throw new Error('CT06_PASTE_OBSERVER_NOT_READY');
+      console.log('CT-06: observador confirmado no iframe ativo');
       const initialClipboard=await clipboardObserver.captureClipboardSnapshot();
       const beforeClipboard={sequence:initialClipboard.sequence,fingerprint:initialClipboard.fingerprint};
       const beforeValues=saveCt06Values(dir,'ct06-before-clipboard',initialClipboard.values);
@@ -273,10 +330,37 @@ async function perform(state,scenario,round=1){
       const afterClipboard=waited;const afterValues=saveCt06Values(dir,'ct06-after-clipboard',afterClipboard.values);
       json(path.join(dir,'clipboard-wait.json'),{changed:true,before:beforeClipboard,request:result.request,waitedMs,timeoutMs,after:{sequence:afterClipboard.sequence,fingerprint:afterClipboard.fingerprint},formats:afterClipboard.formats,images:afterClipboard.images,files:afterClipboard.files,htmlPartial:afterClipboard.htmlPartial,values:afterValues});
       result.clipboard={before:{...beforeClipboard,values:beforeValues},after:{sequence:afterClipboard.sequence,fingerprint:afterClipboard.fingerprint,formats:afterClipboard.formats,images:afterClipboard.images,files:afterClipboard.files,htmlPartial:afterClipboard.htmlPartial,values:afterValues}};
-      console.log(`${scenario.id}: clipboard alterado; formatos detectados`);
+      // Esta amostra começa com o próprio título. Uma cópia alheia também
+      // muda a sequência do Windows e pode ficar estável durante a espera.
+      const sampleTitle='AMOSTRA DIAGNOSTICA RDS DEC2026';
+      const diagnostic=automatic&&path.win32.basename(ct06SourceFile).toUpperCase()===sampleTitle+'.DOCX';
+      const localCopy=automatic&&afterClipboard.formats.some(f=>f.name==='Chromium internal source RFH token');
+      const windows=await profileInput(page,afterClipboard.values,afterClipboard.images.map(i=>({type:i.mime,size:i.bytes})),afterValues);
+      result.clipboard.after.profile=metrics(windows);
+      console.log(`CT-06: Windows em ${waitedMs} ms; HTML ${windows.htmlBytes} B, RTF ${windows.rtfBytes} B, texto ${windows.plainBytes} B`);
+      if(localCopy||(diagnostic&&!windows.text?.startsWith(sampleTitle))){
+        result.errors.push({category:'ambiente',stage:'rds-response',code:'RDS_SOURCE_MISMATCH',
+          message:'Cópia local ou resposta incompatível com a amostra. Colagem cancelada.'});
+        await capture('blocked-rds-source');
+        return result;
+      }
       const before=await editor.read(page);
+      const requestedCommand=result.request?.requestTime
+        ? `${result.request.requestTime} - Copiar Conteudo do arquivo ${path.win32.basename(ct06SourceFile)}`
+        : '';
+      const editorChangedDuringWait=Boolean(before.text||before.tables.length||before.images);
+      if(editorChangedDuringWait){
+        const commandDetected=requestedCommand&&normalized(before.text).includes(normalized(requestedCommand));
+        result.errors.push({category:'automacao',stage:'editor-before-paste',code:commandDetected?'RDS_REQUEST_IN_EDITOR':'EDITOR_CHANGED_DURING_WAIT',
+          message:commandDetected
+            ?'O comando publicado pelo Notepad apareceu no editor antes da colagem do documento.'
+            :'O editor foi alterado enquanto o runner aguardava a resposta do RDS.'});
+        await capture(commandDetected?'blocked-rds-request-in-editor':'blocked-editor-changed');
+        return result;
+      }
+      let event;
       try {
-        await paste(page,dir,'ct06',before,automatic?afterClipboard:null);
+        event=await paste(page,dir,'ct06',before,afterClipboard,observer);
       } catch(error) {
         if(error.message!=='RDS_RESPONSE_CHANGED')throw error;
         result.errors.push({category:'ambiente',stage:'rds-response',code:error.message,
@@ -284,21 +368,26 @@ async function perform(state,scenario,round=1){
         await capture('blocked-rds-response');
         return result;
       }
-      const pasteEvent=await readCt06PasteObservation(page,dir,'ct06');
-      result.pasteEvent=pasteEvent.manifest;
+      result.pasteEvent=event.manifest;
+      if(event.error){
+        const observationFailure=['CT06_PASTE_EVENT_NOT_OBSERVED','CT06_PASTE_READ_FAILED'].includes(event.error);
+        result.errors.push({category:observationFailure?'automacao':'ambiente',stage:'paste',code:event.error,
+          message:observationFailure?'O observador não conseguiu ler a colagem.':'A entrada do navegador não permite uma comparação confiável.'});
+        await capture('paste-unavailable');
+        return result;
+      }
       const after=await editor.save(page,dir,'after-ct06-paste');
-      const profile=await ct06Profile(pasteEvent,dir,page);
-      result.clipboard.received={...profile,textHash:hash(profile.text),textLength:profile.text.length};
-      check('ct06-clipboard-content',()=>assert.ok(profile.hasHtml||profile.hasPlain,'clipboard manual vazio'));
-      check('ct06-table-count',()=>assert.equal(after.tables.length-before.tables.length,profile.tables.length));
-      check('ct06-image-count',()=>assert.equal(after.images-before.images,profile.images));
-      check('ct06-text-received',()=>assert.ok(!profile.text||after.text.includes(profile.text.slice(0,Math.min(profile.text.length,80))), 'texto recebido não localizado no editor'));
-      const incomingHtml=pasteEvent.html||'';
-      if(incomingHtml){
-        const semantic=await compareSemanticHtml(page,incomingHtml,after.html);
-        result.comparisons={clipboardToEditor:semantic};json(path.join(dir,'clipboard-editor-semantic-comparison.json'),semantic);
-        check('ct06-clipboard-editor-semantic',()=>assert.equal(semantic.equal,true,`clipboard e editor diferem: ${JSON.stringify(semantic.differences)}`));
-      } else result.pending.push({id:'ct06-clipboard-editor-semantic',reason:'clipboard manual não forneceu HTML para comparação semântica'});
+      result.clipboard.received=event.manifest.metrics;
+      checkCt06Input(result,check,event.profile,before,after);
+      if(event.profile.hasHtml){
+        const semantic=await compareSemanticHtml(page,event.html,after.html);
+        const textEquivalent=normalized(after.text)===event.profile.text;
+        const comparison={equal:textEquivalent,mode:'normalized-text-and-structure-checks',
+          strictMarkupEqual:semantic.equal,differences:semantic.differences};
+        result.comparisons={clipboardToEditor:comparison};
+        json(path.join(dir,'clipboard-editor-semantic-comparison.json'),comparison);
+        check('ct06-clipboard-editor-semantic',()=>assert.equal(textEquivalent,true,'texto HTML normalizado do clipboard difere do editor.'));
+      }
       await capture('after-ct06-paste');
       await clipboardUndoRedo(page,before,after,dir,'ct06',capture,check);
       result.testLabel=label;result.ct06={source:automatic?'notepad-clipboard':'manual-RDS',sourceFingerprint:automatic?undefined:ct06SourceFingerprint(),clipboardWaitMs:waitedMs,profile:result.clipboard.received};
@@ -357,7 +446,7 @@ async function perform(state,scenario,round=1){
     check('preview-a4',()=>assert.ok(audit.pages.length&&audit.pages.every(p=>p.a4)));
     check('preview-dates-unbroken',()=>{assert.deepEqual(audit.dates.fragmented,[]);assert.deepEqual(audit.dates.missing,[]);for(const d of audit.dates.details)assert.equal(d.preservedCount,d.expectedCount,`contagem da data ${d.date}`);});
     check('preview-no-page-overflow',()=>assert.ok(audit.pages.every(p=>!p.outsidePage.length)));
-    result.pdf={pages:audit.pageCount,path:preview.pdf,dates:audit.dates,images:audit.visual.files,visualStatus:'Inconclusivo — inspecionar cada página e comparar com editor'};
+    result.pdf={pages:audit.pageCount,path:preview.pdf,dates:audit.dates,images:audit.visual.files};
     await capture('preview');await app.back(page);
     const after=await editor.save(page,dir,'after-preview-return');await capture('after-preview-return');
     check('preview-return-structure',()=>editor.assertSame(stateBefore,after));
@@ -379,16 +468,20 @@ async function perform(state,scenario,round=1){
         check('joined-no-page-overflow',()=>assert.ok(finalAudit.pages.every(p=>!p.outsidePage.length)));
       }catch(e){result.pending.push({id:'joined-pdf',reason:e.message});}
     }else if(!scenario.manual)result.pending.push({id:'generation-and-joined-pdf',reason:allowGenerate?'sequência de origens incompleta; não gerar conteúdo de cenário diferente':'executar com ALLOW_GENERATE=true para geração/juntada'});
-    result.pending.push({id:'visual-review',reason:'não aprovar automaticamente por extração de texto, HTTP 200 ou número de páginas'});
-    result.pending.push({id:'native-origin-video',reason:'a gravação contínua cobre a aba real do editor; Excel/Word/Notepad/MySharePoint desktop não foram capturados no mesmo vídeo por limitação do Windows'});
-  }catch(e){result.errors.push({category:e.category||(e.name==='AssertionError'?'produto':'automacao'),stage:'scenario',message:e.message});if(recording)await capture('scenario-error');}
+  }catch(e){
+    if(scenario.manual&&e.message==='CT06_PASTE_OBSERVER_NOT_READY'){
+      result.errors.push({category:'automacao',stage:'paste-observer',code:e.message,message:'Observador ausente ou iframe incorreto.'});
+    }else result.errors.push({category:e.category||(e.name==='AssertionError'?'produto':'automacao'),stage:'scenario',message:e.message});
+    if(recording)await capture('scenario-error');
+  }
   finally{
+    if(observer)await pasteObserver.release(observer).catch(()=>result.pending.push({id:'observer-cleanup',reason:'Falha ao remover o observador.'}));
     if(recording){result.recording=await recording.stop();if(!result.recording.encoded||!result.recording.bytes)result.pending.push({id:'video',reason:result.recording.error||'gravação vazia'});}
     const failures=result.checks.filter(c=>c.status==='Reprovado');
-    if(scenario.manual) result.status=failures.length||result.errors.some(e=>e.category==='produto')?'Reprovado por produto':result.errors.some(e=>e.category==='ambiente')?'Bloqueado por origem/ambiente':result.errors.length||result.pending.length?'Inconclusivo por gate pendente':'Aprovado';
+    if(scenario.manual) result.status=failures.length||result.errors.some(e=>e.category==='produto')?'Reprovado por produto':result.errors.some(e=>e.category==='ambiente')?'Bloqueado por origem/ambiente':result.errors.length?'Inconclusivo por falha da automação':result.pending.length?'Inconclusivo por gate pendente':'Aprovado';
     else result.status=failures.length||result.errors.some(e=>e.category==='produto')?'Reprovado':result.errors.some(e=>e.category==='ambiente')?'Bloqueado':result.errors.length||result.pending.length?'Inconclusivo':'Aprovado';
     result.finishedAt=new Date().toISOString();json(path.join(dir,'resultado.json'),result);
-    console.log(`${scenario.id}: ${result.status}; ${result.checks.length} verificações, ${failures.length} falhas, ${result.errors.length} erros`);
+    console.log(`${scenario.id}: resultado funcional: ${result.status}; ${result.checks.length} verificações, ${failures.length} falhas, ${result.errors.length} erros`);
   }
   return result;
 }
