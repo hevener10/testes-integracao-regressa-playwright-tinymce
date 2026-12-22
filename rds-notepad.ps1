@@ -12,7 +12,7 @@ public static class RequestWindow {
 '@
 
 $command = $env:CT06_COMMAND
-if ($command -cnotmatch '^Copiar Conteudo do arquivo [^\r\n]+$') { exit 5 }
+if ($command -cnotmatch '^Copiar Conteudo do arquivo [^\r\n]+$') { exit 1 }
 Remove-Item Env:CT06_COMMAND
 
 # O Notepad do Windows 11 pode reutilizar o processo mesmo em outra janela.
@@ -32,22 +32,30 @@ function Get-NotepadEditors {
     }
 }
 
-$previous = @(Get-NotepadEditors | ForEach-Object { $_.Handle })
-Start-Process -FilePath notepad.exe -WindowStyle Normal
-$timer = [Diagnostics.Stopwatch]::StartNew()
-do {
-    Start-Sleep -Milliseconds 150
-    $targets = @(Get-NotepadEditors | Where-Object {
-        $_.Handle -and $_.Handle -notin $previous -and !$_.Editor.Current.IsOffscreen
-    })
-} while (!$targets.Count -and $timer.ElapsedMilliseconds -lt 8000)
-if ($targets.Count -ne 1) { exit 2 }
-$target = $targets[0]
-$value = $target.Editor.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
-if ($value.Current.IsReadOnly -or $value.Current.Value.Length) { exit 5 }
-[void][RequestWindow]::SetForegroundWindow([IntPtr]$target.Window)
-$target.Editor.SetFocus()
-Start-Sleep -Milliseconds 350
+function Close-RequestTab {
+    # Ctrl+W fecha a aba atual; Alt+F4 fecharia a janela com todas as abas.
+    if ([RequestWindow]::GetForegroundWindow().ToInt64() -ne $target.Window -or
+        !$target.Editor.Current.HasKeyboardFocus) { return }
+    $current = $value.Current.Value
+    if ($current.Length -and $current -cne $request) { return }
+    if ($current.Length) { $value.SetValue('') }
+    if ($value.Current.Value.Length -or !$target.Editor.Current.HasKeyboardFocus -or
+        [RequestWindow]::GetForegroundWindow().ToInt64() -ne $target.Window) { return }
+    [Windows.Forms.SendKeys]::SendWait('^w')
+}
+
+function Wait-NewEditor($previous) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        Start-Sleep -Milliseconds 150
+        $targets = @(Get-NotepadEditors | Where-Object {
+            $_.Handle -and $_.Handle -notin $previous -and !$_.Editor.Current.IsOffscreen
+        })
+    } while (!$targets.Count -and $timer.ElapsedMilliseconds -lt 6500)
+    if ($targets.Count -ne 1) { exit 2 }
+    return $targets[0]
+}
+
 function Assert-RequestFocus {
     $deadline = [DateTime]::UtcNow.AddSeconds(3)
     do {
@@ -59,29 +67,34 @@ function Assert-RequestFocus {
     } while ([DateTime]::UtcNow -lt $deadline)
     exit 3
 }
-Assert-RequestFocus
-# Texto literal, inclusive acentos, +, ^, % e parenteses. Sem Ctrl+V intermediario.
-$requestTime = [DateTime]::Now.ToString('HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)
-$request = "$requestTime - $command"
-$value.SetValue($request)
-if ($value.Current.Value -cne $request) { exit 5 }
-[Windows.Forms.SendKeys]::SendWait('^a')
-Assert-RequestFocus
-$selection = $target.Editor.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).GetSelection()
-if ($selection.Count -ne 1 -or $selection[0].GetText(-1).TrimEnd([char]13,[char]10) -cne $request) { exit 5 }
-Assert-RequestFocus
-$before = [RequestWindow]::GetClipboardSequenceNumber()
-[Windows.Forms.SendKeys]::SendWait('^c')
-$timer.Restart()
-do {
-    $sequence = [RequestWindow]::GetClipboardSequenceNumber()
-    if ($sequence -and $sequence -ne $before) {
-        $text = [Windows.Forms.Clipboard]::GetText()
-        if ($text -ceq $request -and $sequence -eq [RequestWindow]::GetClipboardSequenceNumber()) {
-            @{sequence=$sequence; requestTime=$requestTime; sentAt=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Compress
-            exit 0
-        }
-    }
-    Start-Sleep -Milliseconds 15
-} while ($timer.ElapsedMilliseconds -lt 2000)
-exit 4
+
+$previous = @(Get-NotepadEditors | ForEach-Object { $_.Handle })
+Start-Process -FilePath notepad.exe -WindowStyle Normal
+$target = Wait-NewEditor $previous
+$value = $target.Editor.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+# O Windows 11 pode restaurar uma aba antiga ao iniciar o Notepad.
+# Preserve seu conteudo e crie uma aba em branco para a nova solicitacao.
+if ($value.Current.IsReadOnly -or $value.Current.Value.Length) {
+    $previous = @(Get-NotepadEditors | ForEach-Object { $_.Handle })
+    Assert-RequestFocus
+    [Windows.Forms.SendKeys]::SendWait('^n')
+    $target = Wait-NewEditor $previous
+    $value = $target.Editor.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+    if ($value.Current.IsReadOnly -or $value.Current.Value.Length) { exit 2 }
+}
+try {
+    Assert-RequestFocus
+    $requestTime = [DateTime]::Now.ToString('HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)
+    $request = "$requestTime - $command"
+    $value.SetValue($request)
+    Assert-RequestFocus
+    [Windows.Forms.SendKeys]::SendWait('^a')
+    Assert-RequestFocus
+    # A resposta pode substituir o comando durante o Ctrl+C ou ao fechar a aba.
+    $beforeCopy = [RequestWindow]::GetClipboardSequenceNumber()
+    [Windows.Forms.SendKeys]::SendWait('^c')
+    @{beforeCopy=$beforeCopy; requestTime=$requestTime; sentAt=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Compress
+} finally {
+    try { Close-RequestTab }
+    catch { [Console]::Error.WriteLine('RDS_NOTEPAD_CLOSE_FAILED') }
+}

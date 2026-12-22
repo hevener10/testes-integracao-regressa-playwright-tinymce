@@ -69,9 +69,9 @@ Contrato da automação externa:
   O horário local é obtido a cada digitação, em formato de 24 horas.
   O monitor do RDS deve extrair o nome após `Copiar Conteudo do arquivo `.
 - Resposta de sucesso: o conteúdo original copiado pelo aplicativo remoto.
-  Aguarde pelo menos 500 ms após detectar o comando antes de substituir o
-  clipboard. Se o pedido não puder ser confirmado, o teste bloqueia a rodada
-  com `RDS_REQUEST_CLIPBOARD_NOT_CONFIRMED` em vez de assumir a origem.
+  O monitor pode responder imediatamente. O CT-06 registra a sequência do
+  clipboard antes do Ctrl+C e fecha a aba temporária sem salvar. Não exige
+  reler o pedido: ignora o próprio comando e aguarda uma resposta nova e estável.
 - Resposta de falha: texto iniciado por `RDS_ERROR:`, por exemplo
   `RDS_ERROR:FILE_NOT_FOUND`. O runner bloqueia a rodada sem colar o erro.
 - Reserve o clipboard para a rodada: sem um identificador na resposta,
@@ -100,6 +100,30 @@ executar-ct06.bat "AMOSTRA DIAGNOSTICA RDS DEC2026.docx"
 
 O arquivo batch configura `CT-06`, usa o modo `notepad-clipboard`, executa uma
 rodada e deixa o nome do documento disponível para o protocolo RDS.
+
+Para a minuta de referência abaixo, o CT-06 também compara o editor e a
+prévia ao DOCX original. A validação exige Python, o arquivo local com o
+SHA-256 de referência e Poppler para renderizar as páginas. A pasta padrão
+é `%USERPROFILE%\OneDrive - STJ- Superior Tribunal de Justiça\RDS-Testes`;
+use `CT06_SOURCE_DIR` para indicar outra pasta. O pedido remoto continua
+usando apenas o nome. Execute no PowerShell:
+
+```powershell
+$env:ALLOW_GENERATE='false'
+.\executar-ct06.bat "ARESP 3364812MT (202602953590).docx"
+
+# Rodada separada: inserir e excluir um item, desfazer e refazer as duas edições.
+$env:CT06_EDIT_ROMAN='true'
+try { .\executar-ct06.bat "ARESP 3364812MT (202602953590).docx" }
+finally { Remove-Item Env:CT06_EDIT_ROMAN }
+```
+
+A conferência cobre os 68 blocos, os recuos e as linhas dos 36 itens
+romanos, os nove parágrafos vazios, as 42 datas e os 169 termos com barra.
+Veja `ct06-formatting.json`, `ct06-pdf-formatting.json` e, na rodada de edição,
+`ct06-edit-restored.json`. A verificação da requisição de prévia considera
+as proteções de quebra de linha aplicadas só na saída. O retorno ao editor
+e a restauração após desfazer continuam com comparação estrita.
 
 Cada rodada do CT-06 grava vídeo e capturas da aba inteira, sem ocultar os
 campos no ambiente local. O HTML e o JSON do editor, as células das tabelas,

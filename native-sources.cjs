@@ -240,18 +240,17 @@ async function requestRdsCopy(sourceFile) {
     }, (error, stdout) => {
       if (!error) {
         try {
-          const { sequence, sentAt, requestTime } = JSON.parse(stdout);
-          if (sequence > 0 && sentAt && /^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(requestTime)) {
+          const { beforeCopy, sentAt, requestTime } = JSON.parse(stdout);
+          if (Number.isInteger(beforeCopy) && beforeCopy >= 0 && sentAt && /^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(requestTime)) {
             const request = `${requestTime} - ${command}`;
             return resolve({
-              ok: true, sequence, sentAt, requestTime, requestLength: request.length,
+              ok: true, beforeCopy, sentAt, requestTime, requestLength: request.length,
               requestHash: require('node:crypto').createHash('sha256').update(request).digest('hex')
             });
           }
         } catch { /* Não registrar a saída do processo ou o nome do arquivo. */ }
       }
-      const codes = { 2: 'RDS_NOTEPAD_NOT_FOUND', 3: 'RDS_NOTEPAD_FOCUS_LOST',
-        4: 'RDS_REQUEST_CLIPBOARD_NOT_CONFIRMED', 5: 'RDS_NOTEPAD_TEXT_MISMATCH' };
+      const codes = { 2: 'RDS_NOTEPAD_NOT_FOUND', 3: 'RDS_NOTEPAD_FOCUS_LOST' };
       resolve({ ok: false, code: codes[error?.code] || 'RDS_REQUEST_FAILED' });
     });
   });

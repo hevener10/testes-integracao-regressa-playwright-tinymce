@@ -8,7 +8,7 @@ const editor=require('./editor-checks.cjs');
 const sources=require('./native-sources.cjs');
 const {startRecording}=require('./evidence.cjs');
 const {auditPdf}=require('./pdf-audit.cjs');
-const {compareSemanticHtml}=require('./semantic-html.cjs');
+const {compareSemanticHtml,comparePreviewHtml}=require('./semantic-html.cjs');
 const clipboardObserver=require('./rds-clipboard-observer.cjs');
 const pasteObserver=require('./ct06-paste-observer.cjs');
 const {profileRtf}=require('./rtf-profile.cjs');
@@ -162,11 +162,36 @@ async function recordPaste(page,dir,raw,windows){
     error='CT06_RICH_FORMAT_NOT_DELIVERED';
   return {manifest,profile,html,error};
 }
-function checkCt06Input(result,check,profile,before,after){
+async function textWithRomanMarkers(page,after){
+  if(!/<ol\b/i.test(after.html))return after.text;
+  return page.evaluate(html=>{
+    const body=new DOMParser().parseFromString(html,'text/html').body;
+    for(const list of body.querySelectorAll('ol')){
+      const style=list.style.listStyleType;
+      if(!['upper-roman','lower-roman'].includes(style))continue;
+      let number=list.start;
+      for(const item of list.children){
+        if(item.tagName!=='LI')continue;
+        if(item.hasAttribute('value'))number=item.value;
+        if(number<1||number>3999)throw Error('CT06_ROMAN_OUT_OF_RANGE');
+        let n=number++, label='';
+        for(const [value,symbol] of [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]){
+          while(n>=value){label+=symbol;n-=value;}
+        }
+        item.prepend((style==='lower-roman'?label.toLowerCase():label)+'. ');
+      }
+    }
+    body.querySelectorAll('p,div,li,tr,h1,h2,h3,h4,h5,h6').forEach(block=>block.append(' '));
+    body.querySelectorAll('br').forEach(br=>br.replaceWith(' '));
+    return body.textContent;
+  },after.html);
+}
+async function checkCt06Input(page,result,check,profile,before,after){
   const pending=(id,reason)=>result.pending.push({id,reason});
   check('ct06-clipboard-content',()=>assert.ok(profile.hasHtml||profile.hasRtf||profile.hasPlain||profile.source==='image'));
   if(profile.text){
-    check('ct06-text-received',()=>assert.ok(normalized(after.text)===profile.text,'texto integral normalizado diverge do evento paste'));
+    const text=profile.source==='rtf'&&profile.hasPlain?await textWithRomanMarkers(page,after):after.text;
+    check('ct06-text-received',()=>assert.ok(normalized(text)===profile.text,'texto integral normalizado diverge do evento paste'));
   }else if(profile.source!=='image')pending('ct06-text-received','Texto de referência indisponível.');
   if(profile.images!==null){
     check('ct06-image-count',()=>assert.equal(after.images-before.images,profile.images));
@@ -251,6 +276,8 @@ async function clipboardUndoRedo(page,before,after,dir,kind,capture,check){
   const redone=await editor.save(page,dir,`${kind}-paste-redone`);check(`${kind}-paste-redo`,()=>editor.assertSame(after,redone));await capture(`${kind}-paste-redone`);
 }
 async function perform(state,scenario,round=1){
+  const formatting=scenario.manual&&/^ARESP 3364812MT \(202602953590\)\.docx$/i.test(path.win32.basename(ct06SourceFile))
+    ?require('./ct06-formatting.cjs'):null;
   const dir=scenario.manual?path.join(root,scenario.id.toLowerCase(),`round-${round}`):path.join(root,scenario.id.toLowerCase());fs.mkdirSync(dir,{recursive:true});
   const result={id:scenario.id,...(scenario.manual?{round}:{}),name:scenario.name,process:app.PROCESS_NUMBER,url:app.URL,startedAt:new Date().toISOString(),status:'Em execução',checks:[],errors:[],pending:[],sources:[],directory:dir};
   const check=checkFor(result),page=state.page;
@@ -299,13 +326,13 @@ async function perform(state,scenario,round=1){
         json(path.join(dir,'rds-request.json'),request);
         if(!request.ok){
           result.errors.push({category:'ambiente',stage:'rds-request',code:request.code,
-            message:'Não foi possível confirmar a solicitação no clipboard.'});
+            message:'Não foi possível enviar a solicitação pelo Bloco de Notas.'});
           await capture('blocked-rds-request');
           return result;
         }
-        // A resposta pode chegar antes de o PowerShell devolver o controle ao Node.
-        waitBaseline=request;
-        console.log('CT-06: solicitação publicada; aguardando resposta da automação RDS');
+        // Observar desde antes do Ctrl+C para aceitar inclusive uma resposta imediata.
+        if(request.beforeCopy)waitBaseline={sequence:request.beforeCopy};
+        console.log('CT-06: Ctrl+C enviado; aguardando resposta da automação RDS');
         await capture('rds-request-sent');
       }else{
         console.log(`CT-06: aguardando cópia manual pelo RDS (${timeoutMs} ms)`);
@@ -378,7 +405,7 @@ async function perform(state,scenario,round=1){
       }
       const after=await editor.save(page,dir,'after-ct06-paste');
       result.clipboard.received=event.manifest.metrics;
-      checkCt06Input(result,check,event.profile,before,after);
+      await checkCt06Input(page,result,check,event.profile,before,after);
       if(event.profile.hasHtml){
         const semantic=await compareSemanticHtml(page,event.html,after.html);
         const textEquivalent=normalized(after.text)===event.profile.text;
@@ -389,7 +416,9 @@ async function perform(state,scenario,round=1){
         check('ct06-clipboard-editor-semantic',()=>assert.equal(textEquivalent,true,'texto HTML normalizado do clipboard difere do editor.'));
       }
       await capture('after-ct06-paste');
+      if(formatting)await formatting.validate(page,dir,check,after);
       await clipboardUndoRedo(page,before,after,dir,'ct06',capture,check);
+      if(formatting&&process.env.CT06_EDIT_ROMAN==='true')await formatting.edit(page,dir,check,capture);
       result.testLabel=label;result.ct06={source:automatic?'notepad-clipboard':'manual-RDS',sourceFingerprint:automatic?undefined:ct06SourceFingerprint(),clipboardWaitMs:waitedMs,profile:result.clipboard.received};
     }
     let completedSources=scenario.manual?1:0;
@@ -438,7 +467,7 @@ async function perform(state,scenario,round=1){
       serialized=recoveredSerialized;
       preview=await app.preview(page,dir);
     }
-    const previewSemantic=await compareSemanticHtml(page,serialized,preview.requestBody.html);
+    const previewSemantic=await comparePreviewHtml(page,serialized,preview.requestBody.html);
     json(path.join(dir,'preview-semantic-comparison.json'),previewSemantic);
     check('preview-payload-is-consolidated',()=>assert.equal(previewSemantic.equal,true));
     result.preview=preview.metadata;
@@ -447,6 +476,7 @@ async function perform(state,scenario,round=1){
     check('preview-dates-unbroken',()=>{assert.deepEqual(audit.dates.fragmented,[]);assert.deepEqual(audit.dates.missing,[]);for(const d of audit.dates.details)assert.equal(d.preservedCount,d.expectedCount,`contagem da data ${d.date}`);});
     check('preview-no-page-overflow',()=>assert.ok(audit.pages.every(p=>!p.outsidePage.length)));
     result.pdf={pages:audit.pageCount,path:preview.pdf,dates:audit.dates,images:audit.visual.files};
+    if(formatting)await formatting.preview(page,dir,check,preview,audit);
     await capture('preview');await app.back(page);
     const after=await editor.save(page,dir,'after-preview-return');await capture('after-preview-return');
     check('preview-return-structure',()=>editor.assertSame(stateBefore,after));
