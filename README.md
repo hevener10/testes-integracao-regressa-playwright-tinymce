@@ -8,7 +8,7 @@ node .\run-scenarios.cjs
 ```
 
 Para executar um subconjunto reproduzível, use `SCENARIOS=CT-01,CT-02` (os
-valores aceitos são CT-01 a CT-06). A suíte conecta-se ao Chromium existente em
+valores aceitos na suíte comum são CT-01 a CT-06; execute o CT-07 separadamente). A suíte conecta-se ao Chromium existente em
 `127.0.0.1:9222`, reutiliza a aba real do processo quando ela existe e abre a
 URL do processo em uma nova aba do mesmo contexto quando ela está ausente. Ela
 nunca cria contexto, perfil ou componente auxiliar. O pré-voo fica em
@@ -45,8 +45,43 @@ está desativada. O CT-06 não executa essa etapa.
 
 O vídeo obrigatório registra a aba real do Chromium com `Page.startScreencast`,
 sem máscaras. Uma gravação vazia ou com falha de codificação impede a aprovação.
-O PDF e as capturas são artefatos automáticos; não existe uma etapa de revisão
-manual bloqueando o resultado.
+Nos CT-01 a CT-06, o PDF e as capturas são artefatos automáticos, sem uma
+etapa de revisão manual bloqueando o resultado.
+
+### CT-07 — finais de linha no Word, TinyMCE e na prévia
+
+Antes de abrir o modal ou usar o clipboard, o executor procura `pdfinfo` e
+`pdftoppm` da mesma versão e pasta em `POPPLER_BIN`, no `PATH` e, no Windows,
+no runtime instalado (AppX e WindowsApps). Veja `poppler-runtime.json` na
+pasta da rodada. `POPPLER_NOT_FOUND` indica bloqueio de ambiente.
+
+O CT-07 exige Word desktop, Python e a revisão do ARESP de **68 blocos**.
+A revisão de 63 blocos da pasta RDS-Testes é outra referência, usada no
+CT-06. Se a origem padrão não for compatível, a execução para uma só vez,
+antes da cópia. Para repetir a execução com a referência preservada nesta
+máquina, informe a origem explicitamente (ou indique a cópia equivalente):
+
+```powershell
+$env:ALLOW_GENERATE='false'
+$env:CT07_SOURCE_FILE=(Resolve-Path '.\output\pamela-local\ct-07\2026-12-23T13-13-32-721Z\ct-07-A\original.docx').Path
+try { npm.cmd run test:ct07 }
+finally { Remove-Item Env:CT07_SOURCE_FILE }
+```
+
+Use `SCENARIOS=CT-07-B` com `npm.cmd run test:scenarios` para executar
+somente a mudança para 12 pt. A, C e D exercitam a colagem, a remoção de
+pontuação e a redigitação. Nenhum cenário do CT-07 realiza juntada.
+
+Em `output/pamela-local/ct-07/<run-id>/`, confira `source.json` e o
+`summary.json`. Cada cenário inclui `typography-differences.html`, medições
+do Word, editor e PDF em `typography-*.json`, `page-break-comparison.json`
+e `return-geometry.json`. Qualquer diferença mensurável nos finais de linha
+ou nas quebras de página entre editor e prévia reprova, inclusive no retorno.
+Quando a geometria comprovada do Word difere da institucional, sua paginação
+fica registrada apenas como referência. A pendência `visual-review` mantém o
+estado bruto inconclusivo (saída 1) mesmo quando todas as verificações
+automáticas passam. Compare as capturas e as páginas renderizadas e registre
+a inspeção separadamente, preservando o resultado bruto.
 
 A etapa `Gerar Documento` só é executada com `ALLOW_GENERATE=true`. Quando
 executada, o runner exige o identificador exclusivo no campo real
@@ -118,8 +153,9 @@ try { .\executar-ct06.bat "ARESP 3364812MT (202602953590).docx" }
 finally { Remove-Item Env:CT06_EDIT_ROMAN }
 ```
 
-A conferência cobre os 68 blocos, os recuos e as linhas dos 36 itens
-romanos, os nove parágrafos vazios, as 42 datas e os 169 termos com barra.
+A conferência cobre os 68 blocos e nove parágrafos vazios ou os 63 blocos
+e seis vazios, conforme o SHA-256 da revisão, os recuos e as linhas dos 36
+itens romanos, as 42 datas e os 169 termos com barra.
 Veja `ct06-formatting.json`, `ct06-pdf-formatting.json` e, na rodada de edição,
 `ct06-edit-restored.json`. A verificação da requisição de prévia considera
 as proteções de quebra de linha aplicadas só na saída. O retorno ao editor

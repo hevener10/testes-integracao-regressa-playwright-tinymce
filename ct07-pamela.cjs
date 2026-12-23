@@ -12,8 +12,8 @@ const { compareSemanticHtml, comparePreviewHtml } = require('./semantic-html.cjs
 const clipboard = require('./rds-clipboard-observer.cjs');
 const checks = require('./ct07-checks.cjs');
 
-const SOURCE = process.env.CT07_SOURCE_FILE ||
-  'C:/Users/pereirah/OneDrive - STJ- Superior Tribunal de Justiça/RDS-Testes/ARESP 3364812MT (202602953590).docx';
+const SOURCE = process.env.CT07_SOURCE_FILE || path.join(require('node:os').homedir(),
+  'OneDrive - STJ- Superior Tribunal de Justiça','RDS-Testes','ARESP 3364812MT (202602953590).docx');
 const SCENARIOS = ['A', 'B', 'C', 'D'];
 function json(file, value) {
   fs.writeFileSync(file, JSON.stringify(value, null, 2), 'utf8');
@@ -120,10 +120,10 @@ async function runScenario(state, key, root, sourceBaseline) {
   try {
     recording = await evidence.startRecording(directory,page);
     const target = copySource(directory);
-    const base = checks.baseline(target);
+    const base = sourceBaseline;
     const digest = sha(target);
-    if (!sourceBaseline) sourceBaseline = {...base, digest};
     check('docx-hash',digest === sourceBaseline.digest,digest);
+    if (digest !== sourceBaseline.digest) throw Error('CT07_SOURCE_CHANGED');
     const expected = checks.expected(base,key);
     await page.bringToFront();
     await app.openModal(page);
@@ -167,7 +167,7 @@ async function runScenario(state, key, root, sourceBaseline) {
     check('preview-payload',sent.equal,sent.differences);
     const sourcePdf = await checks.pdf(path.join(directory,'word.pdf'),path.join(directory,'word'),base.text);
     const audit = await checks.pdf(preview.pdf,path.join(directory,'pdf'),expected.text);
-    checks.verifyPdf(directory,check,base,expected,layout,word,sourcePdf,audit,app.PROCESS_NUMBER);
+    const reference=checks.verifyPdf(directory,check,base,expected,layout,word,sourcePdf,audit,app.PROCESS_NUMBER);
     await app.back(page);
     const after = await editor.save(page,directory,'after-preview-return');
     await recording.capture('after-preview-return');
@@ -175,7 +175,9 @@ async function runScenario(state, key, root, sourceBaseline) {
     json(path.join(directory,'preview-return-semantic-comparison.json'),semantic);
     check('preview-return-semantic',semantic.equal,semantic.differences);
     check('preview-return-structure',checks.equal(editor.structural(before),editor.structural(after)));
-    checks.checkLayout(check,await checks.layout(frame),expected,'retorno',fonts);
+    const returned=await checks.layout(await editor.frame(page));
+    checks.checkLayout(check,returned,expected,'retorno',fonts);
+    checks.verifyReturn(directory,check,expected,returned,reference);
     result.pending.push({id:'visual-review',reason:'Inspecionar as capturas e os PDFs do Word e da prévia.'});
   } catch (error) {
     result.errors.push({message:error.message});
@@ -191,12 +193,29 @@ async function runScenario(state, key, root, sourceBaseline) {
     json(path.join(directory,'resultado.json'),result);
     console.log(result.id + ': ' + result.status + ' — ' + result.checks.length + ' verificações');
   }
-  return {result,sourceBaseline};
+  return result;
 }
 
 async function run(runId, requested) {
   const root = path.resolve(__dirname, 'output', 'pamela-local', 'ct-07', runId);
   ensure(root);
+  let sourceBaseline;
+  try {
+    const digest = sha(SOURCE);
+    sourceBaseline = {...checks.baseline(SOURCE), digest};
+    json(path.join(root, 'source.json'), {source:SOURCE, digest, blocks:sourceBaseline.blocks.length});
+  } catch (error) {
+    const incompatible = error.message === 'DOCX_BASELINE_INCOMPATIBLE';
+    const code = incompatible ? error.message : 'CT07_SOURCE_READ_FAILED';
+    const message = (incompatible ? 'Revisão incompatível.' : 'Falha ao ler a referência: ' + error.message) +
+      ' Defina CT07_SOURCE_FILE com o ARESP original de 68 blocos e 36 itens romanos.';
+    const problem = {code, message, source:SOURCE, status:'Bloqueado'};
+    json(path.join(root, 'preflight.json'), problem);
+    const scenarios = [{id:'CT-07',status:problem.status,errors:[problem]}];
+    json(path.join(root, 'summary.json'), {runId,scenarios});
+    console.error(code, message, root);
+    return scenarios;
+  }
   let state;
   try { state = await app.connect(); json(path.join(root, 'preflight.json'), state.preflight); }
   catch (error) {
@@ -206,12 +225,9 @@ async function run(runId, requested) {
   const keys = requested.includes('CT-07') ? SCENARIOS :
     requested.map(value => value.slice(-1)).filter(value => SCENARIOS.includes(value));
   const results = [];
-  let sourceBaseline;
   for (const key of [...new Set(keys)]) {
     try {
-      const item = await runScenario(state, key, root, sourceBaseline);
-      sourceBaseline = item.sourceBaseline;
-      results.push(item.result);
+      results.push(await runScenario(state, key, root, sourceBaseline));
     } catch (error) {
       results.push({ id: scenarioName(key), status: 'Inconclusivo', errors: [{ message: error.message }] });
     }

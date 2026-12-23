@@ -2,14 +2,16 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const {execFileSync} = require('node:child_process');
-const {popplerExecutable} = require('./pdf-audit.cjs');
 const editor = require('./editor-checks.cjs');
 const {baseline, expected, layout, checkLayout, json, sha, equal} = require('./ct07-checks.cjs');
 const {compareSemanticHtml} = require('./semantic-html.cjs');
 
 const filename = 'ARESP 3364812MT (202602953590).docx';
-const digest = 'be214124d00667c2a348c808973159b5f69b75015bc31b96c0affbe6f241c94c';
+// Duas revisões reais do ARESP. O contrato de 68 blocos do CT-07 permanece independente.
+const revisions = new Map([
+  ['be214124d00667c2a348c808973159b5f69b75015bc31b96c0affbe6f241c94c',68],
+  ['62f82e0fdfb2e4eba0263a891f5c28a376c06054d11d751c44cd2ad207a1f5a9',63]
+]);
 const dates = text => text.match(/\b\d{2}\/\d{2}\/\d{4}\b/g) || [];
 const slashes = text => text.split(/\s+/).filter(token => token.includes('/'));
 const aligned = (values, tolerance) => values.length > 0 && Math.max(...values) - Math.min(...values) <= tolerance;
@@ -20,8 +22,9 @@ function reference() {
   const folder = process.env.CT06_SOURCE_DIR || path.join(process.env.USERPROFILE,
     'OneDrive - STJ- Superior Tribunal de Justiça', 'RDS-Testes');
   const file = path.isAbsolute(requested) ? requested : path.join(folder, filename);
-  if (sha(fs.readFileSync(file)) !== digest) throw Error('CT06_ARESP_DOCX_DIVERGENTE');
-  return expected(baseline(file), 'A');
+  const digest=sha(fs.readFileSync(file));
+  if (!revisions.has(digest)) throw Error('CT06_ARESP_DOCX_DIVERGENTE');
+  return {...expected(baseline(file,revisions.get(digest)), 'A'),digest};
 }
 
 async function geometry(frame) {
@@ -60,9 +63,12 @@ async function geometry(frame) {
   });
 }
 
-function checkEmpty(empty) {
+function checkEmpty(empty,base) {
   // Medidas em px (twips / 15) e entrelinhas relativas do RTF original.
-  const styles = [
+  const styles = base.blocks.length === 63 ? [
+    [2,'center',0,0], [3,'center',0,0], [4,'justify',0,0,1.5], [6,'justify',0,47.2,1.5],
+    [62,'left',0,0], [63,'left',0,0,278/240]
+  ] : [
     [2, 'center', 0, 0], [3, 'center', 1447/15, -2], [5, 'center', 0, 0], [6, 'center', 0, 0],
     [7, 'justify', 0, 0, 1.5], [9, 'justify', 0, 47.2, 1.5], [65, 'left', 0, 0],
     [67, 'left', 0, 0, 278/240], [68, 'left', 0, 0, 278/240]
@@ -81,10 +87,10 @@ async function validate(page, dir, check, after) {
   const frame = await editor.frame(page);
   const geo = await layout(frame);
   const detail = await geometry(frame);
-  json(dir, 'ct06-formatting', {sha256:digest, geo, ...detail});
+  json(dir, 'ct06-formatting', {sha256:base.digest, geo, ...detail});
   checkLayout((id, ok) => check(id, () => assert.ok(ok, 'Divergência em ct06-formatting.json: ' + id)),
     geo, base, 'ct06-editor', {allowedFonts:['Arial','Aptos']});
-  check('ct06-editor-vazios', () => checkEmpty(detail.empty));
+  check('ct06-editor-vazios', () => checkEmpty(detail.empty,base));
   check('ct06-editor-recuos', () => {
     assert.equal(detail.lists, 1);
     assert.equal(detail.items.length, base.markers.length);
@@ -166,8 +172,9 @@ async function edit(page, dir, check, capture) {
 function pdfBody(audit, base) {
   const lines = audit.pages.flatMap(p=>p.lines).filter(line => line.text.trim());
   // Excluir o título repetido pelo modelo institucional e a assinatura do sistema.
-  const first = lines.findIndex((l,i) => editor.normalize(l.text) === base.blocks[0] &&
-    editor.normalize(lines[i+1]?.text) === base.blocks[3]);
+  const [title,next] = base.blocks.filter(Boolean);
+  const first = lines.findIndex((l,i) => editor.normalize(l.text) === title &&
+    editor.normalize(lines[i+1]?.text) === next);
   const last = lines.findIndex((l,i) => i > first && editor.normalize(l.text) === base.blocks.filter(Boolean).at(-1));
   if (first < 0 || last < 0) return {text:'', labels:[], starts:[], positions:[]};
   const labels = [], starts = [], positions = [];
@@ -191,17 +198,8 @@ async function preview(page, dir, check, preview, audit) {
   const body = pdfBody(audit, base);
   json(dir, 'ct06-pdf-formatting', body);
   check('ct06-pdf-paginas', () => {
-    let visual = audit.visual;
-    if (!visual.rendered) {
-      const pdftoppm = popplerExecutable('pdftoppm');
-      if (!pdftoppm) throw new Error('POPPPLER_NOT_FOUND');
-      execFileSync(pdftoppm, ['-r', '96', '-png', preview.pdf, path.join(dir,'pdf-page')],
-        {windowsHide:true, timeout:60000});
-      const files = fs.readdirSync(dir).filter(n=>/^pdf-page-\d+\.png$/.test(n)).map(n=>path.join(dir,n));
-      visual = {rendered:true, source:'PATH', files};
-      json(dir, 'pdf-audit', {...audit, visual});
-    }
-    assert.equal(visual.files.length, audit.pageCount);
+    assert.ok(audit.visual.rendered,audit.visual.error);
+    assert.equal(audit.visual.files.length, audit.pageCount);
   });
   check('ct06-pdf-lista', () => assert.deepEqual(body.labels, base.markers));
   check('ct06-pdf-recuos', () => {

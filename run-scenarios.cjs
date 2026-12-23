@@ -407,6 +407,14 @@ async function perform(state,scenario,round=1){
       const windows=await profileInput(page,afterClipboard.values,afterClipboard.images.map(i=>({type:i.mime,size:i.bytes})),afterValues);
       result.clipboard.after.profile=metrics(windows);
       console.log(`CT-06: Windows em ${waitedMs} ms; HTML ${windows.htmlBytes} B, RTF ${windows.rtfBytes} B, texto ${windows.plainBytes} B`);
+      // O Excel remoto pode anunciar formatos sem entregar os respectivos bytes.
+      // Texto tabulado não comprova as mesclagens e não deve substituir a planilha.
+      if(automatic && /\.xlsx$/i.test(ct06SourceFile) && !windows.hasHtml && !windows.hasRtf){
+        result.errors.push({category:'ambiente',stage:'rds-response',code:'RDS_SPREADSHEET_FORMATS_MISSING',
+          message:'Planilha sem HTML ou RTF utilizável no Windows. Repetir a solicitação ao RDS.'});
+        await capture('blocked-rds-formats');
+        return result;
+      }
       const htmlMatch=automatic&&reference.html?await matchesHtmlSource(page,reference,windows,afterClipboard.values.html):false;
       if((localCopy&&!htmlMatch)||(automatic&&reference.html&&!htmlMatch)||
         (diagnostic&&!windows.text?.startsWith(sampleTitle))||(automatic&&reference.exists&&!matchesSource(reference,afterClipboard.values))){
@@ -608,7 +616,22 @@ async function perform(state,scenario,round=1){
   return result;
 }
 async function main(){
-  if(requested.some(id=>/^CT-07(?:-|$)/.test(id))){
+  const isCt07=requested.some(id=>/^CT-07(?:-|$)/.test(id));
+  const directory=isCt07?path.resolve(__dirname,'output','pamela-local','ct-07',runId):root;
+  fs.mkdirSync(directory,{recursive:true});
+  const runtime=require('./poppler-resolver.cjs').resolvePopplerRuntime();
+  json(path.join(directory,'poppler-runtime.json'),runtime);
+  if(!runtime.pdfinfo || !runtime.pdftoppm){
+    const error={category:'ambiente',code:'POPPLER_NOT_FOUND',status:'blocked',
+      message:'Não foi possível executar pdfinfo e pdftoppm da mesma instalação.'};
+    json(path.join(directory,'preflight.json'),error);
+    console.error(error.code, directory);
+    process.exitCode=1;
+    return;
+  }
+  // Reutilizar a instalação validada no processo, inclusive na segunda prévia do CT-06.
+  process.env.POPPLER_BIN=runtime.directory;
+  if(isCt07){
     // A regressão textual não executa divisão de tabelas nem juntada, mesmo por engano.
     assert.ok(requested.every(id=>/^CT-07(?:-[ABCD])?$/.test(id)),
       'Execute CT-07 separadamente da suíte CT-01 a CT-06.');

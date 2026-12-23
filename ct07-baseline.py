@@ -12,6 +12,14 @@ def prop(node, name, attr='val'):
     return item.get(W + attr) if item is not None else None
 
 
+def section(properties):
+    def points(group, key):
+        value = prop(properties, group, key)
+        return int(value) / 20 if value and value.lstrip('-').isdigit() else None
+    return dict(widthPt=points('pgSz', 'w'), heightPt=points('pgSz', 'h'),
+                marginsPt={key: points('pgMar', key) for key in ('top', 'right', 'bottom', 'left')})
+
+
 def paragraph(p):
     runs = []
     for r in p.iter(W + 'r'):
@@ -30,6 +38,8 @@ def paragraph(p):
 with ZipFile(sys.argv[1]) as doc:
     body = ET.fromstring(doc.read('word/document.xml')).find(W + 'body')
     data = dict(paragraphs=[paragraph(p) for p in body.findall(W + 'p')],
+                sections=[section(s) for s in body.findall(W + 'p/' + W + 'pPr/' + W + 'sectPr')
+                          + body.findall(W + 'sectPr')],
                 tables=len(body.findall(W + 'tbl')),
                 media=[f for f in doc.namelist() if f.startswith('word/media/')])
     print(json.dumps(data))

@@ -4,48 +4,73 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const pdfjs = require('pdfjs-dist/legacy/build/pdf.js');
+const { resolvePopplerRuntime } = require('./poppler-resolver.cjs');
 
 function run(command, args) {
   const result = spawnSync(command, args, { encoding: 'utf8', windowsHide: true, timeout: 120000, maxBuffer: 8 * 1024 * 1024 });
   return { ok: result.status === 0 && !result.error, stdout: result.stdout || '', stderr: result.stderr || '', error: result.error?.code || null };
 }
 
-function executableFromPath(name) {
-  const pathEntries = String(process.env.PATH || '').split(path.delimiter).filter(Boolean);
-  for (const entry of pathEntries) {
-    const file = path.join(entry, name);
-    if (fs.existsSync(file)) return file;
-  }
-  return null;
+function popplerExecutable(name, runtime = resolvePopplerRuntime()) {
+  return ['pdfinfo', 'pdftoppm', 'pdffonts'].includes(name) ? runtime[name] : null;
 }
 
-function popplerExecutable(name) {
-  const fromPath = executableFromPath(`${name}.exe`) || executableFromPath(name);
-  if (fromPath) return fromPath;
-  const roots = [
-    'C:/Program Files/WindowsApps',
-    'C:/Program Files (x86)/WindowsApps'
-  ];
-  const candidates = [];
-  for (const root of roots) {
-    let entries;
-    try { entries = fs.readdirSync(root); } catch { continue; }
-    for (const entry of entries.filter(item => /OpenAI\.CodexPrimaryRuntime/i.test(item)).sort().reverse()) {
-      candidates.push(path.join(root, entry, 'dependencies/native/poppler/Library/bin', `${name}.exe`));
-    }
-  }
-  return candidates.find(file => fs.existsSync(file)) || null;
-}
-
-function pdfInfo(file) {
-  const executable = popplerExecutable('pdfinfo');
-  const result = executable ? run(executable, [file]) : {ok:false,stdout:'',stderr:'pdfinfo.exe não localizado no PATH ou no runtime',error:'POPPPLER_NOT_FOUND'};
+function pdfInfo(file, runtime = resolvePopplerRuntime()) {
+  if (!runtime.pdfinfo) return { ok: false, fields: {}, error: 'POPPLER_NOT_FOUND', stderr: 'pdfinfo indisponível' };
+  const result = run(runtime.pdfinfo, [file]);
   const fields = {};
   for (const line of result.stdout.split(/\r?\n/)) {
     const match = line.match(/^([^:]+):\s*(.*)$/);
     if (match) fields[match[1].trim()] = match[2].trim();
   }
-  return { ok: result.ok, fields, stderr: result.stderr };
+  return { ok: result.ok, fields, stderr: result.stderr, error: result.error };
+}
+
+function pageImages(directory) {
+  return fs.readdirSync(directory).flatMap(name => {
+    const match = /^pdf-page-(\d+)\.png$/i.exec(name);
+    return match ? [{ page: Number(match[1]), file: path.join(directory, name) }] : [];
+  }).sort((a, b) => a.page - b.page);
+}
+
+function completePng(file) {
+  const bytes = fs.readFileSync(file);
+  return bytes.length > 45 && bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
+    && bytes.toString('ascii', 12, 16) === 'IHDR' && bytes.readUInt32BE(16) > 0 && bytes.readUInt32BE(20) > 0
+    && bytes.subarray(-12).toString('hex') === '0000000049454e44ae426082';
+}
+
+function renderPdfPages(file, directory, runtime = resolvePopplerRuntime(), info = pdfInfo(file, runtime), pageCount) {
+  const prefix = path.join(directory, 'pdf-page');
+  const expected = Number(info.fields.Pages);
+  const metadata = { prefix, source: runtime.source, version: runtime.version, expected };
+  const failure = (error, detail) => ({ ...metadata, rendered: false, files: [], error, detail });
+  if (!runtime.pdfinfo || !runtime.pdftoppm) return failure('POPPLER_NOT_FOUND');
+  if (!info.ok || !Number.isSafeInteger(expected) || expected < 1)
+    return failure('PDFINFO_FAILED', info.error || info.stderr.slice(0, 1000));
+  if (pageCount !== undefined && pageCount !== expected)
+    return failure('PDF_PAGE_COUNT_MISMATCH', { pdfjs: pageCount, pdfinfo: expected });
+  try {
+    fs.mkdirSync(directory, { recursive: true });
+    // A pasta pertence à rodada. Nunca sobrescrever capturas antigas nem usá-las para completar a contagem.
+    if (pageImages(directory).length) return failure('PDF_PAGE_IMAGES_ALREADY_EXIST');
+    const result = run(runtime.pdftoppm, ['-png', '-r', '96', file, prefix]);
+    if (!result.ok) return failure('PDF_RENDER_FAILED', result.error || result.stderr.slice(0, 1000));
+    const pages = pageImages(directory);
+    if (pages.length !== expected || pages.some(({ page }, i) => page !== i + 1))
+      return failure('PDF_PAGE_IMAGES_INCOMPLETE', pages.map(({ page }) => page));
+    const invalid = pages.find(({ file }) => !completePng(file));
+    if (invalid) return failure('PDF_PAGE_IMAGE_INVALID', invalid.page);
+    return { ...metadata, rendered: true, files: pages.map(({ file }) => file), error: null };
+  } catch (error) {
+    return failure('PDF_RENDER_IO_FAILED', error.message);
+  }
+}
+
+function textHeight([a, b, c, d]) {
+  // Projeção perpendicular à linha de base, sem a inclinação do itálico.
+  const baseline = Math.hypot(a, b);
+  return baseline ? Math.abs(a * d - b * c) / baseline : Math.abs(d);
 }
 
 function normalizarTexto(value) {
@@ -218,9 +243,10 @@ async function auditPdf(file, directory, options = {}) {
     fs.writeFileSync(path.join(directory, 'pdf-audit.json'), JSON.stringify(manifest, null, 2));
     return manifest;
   }
-  const info = pdfInfo(file);
+  const runtime = options.runtime || resolvePopplerRuntime();
+  const info = pdfInfo(file, runtime);
   manifest.info = info;
-  const pdffonts = popplerExecutable('pdffonts');
+  const pdffonts = runtime.pdffonts;
   const inventory = pdffonts && run(pdffonts,[file]);
   manifest.embeddedFonts = inventory?.ok ? inventory.stdout.split(/\r?\n/).slice(2).flatMap(line=>{
     const match = /^(\S+).*?\s(yes|no)\s+(yes|no)\s+(yes|no)\s+\d+\s+\d+\s*$/.exec(line);
@@ -240,7 +266,7 @@ async function auditPdf(file, directory, options = {}) {
       x: item.transform[4],
       y: item.transform[5],
       width: item.width,
-      height: Math.abs(item.transform[3]),
+      height: textHeight(item.transform),
       font: item.fontName
     }));
     const lines = lineGroups(items).map(line => ({ ...line, page: index }));
@@ -265,7 +291,7 @@ async function auditPdf(file, directory, options = {}) {
     });
   }
   manifest.text = fullText.join('\n');
-  if(!manifest.embeddedFonts) manifest.embeddedFonts = [...new Map(manifest.pages
+  if(!manifest.embeddedFonts?.length) manifest.embeddedFonts = [...new Map(manifest.pages
     .flatMap(p=>p.fonts).filter(f=>f.name).map(({name,embedded})=>[name,{name,embedded}])).values()];
   manifest.dates = dateAudit(manifest.pages.flatMap(page => page.lines), options.expectedDates, options.expectedText);
   manifest.content = tokenAudit(manifest.text, options.expectedText);
@@ -275,11 +301,7 @@ async function auditPdf(file, directory, options = {}) {
   });
   manifest.expectedTables = options.expectedTables || null;
   manifest.tableStructure = 'não confirmado por extração de texto; exige comparar PDF rasterizado e grade HTML';
-  const prefix = path.join(directory, 'pdf-page');
-  const pdftoppm = popplerExecutable('pdftoppm');
-  const rendered = pdftoppm ? run(pdftoppm, ['-png', '-r', '96', file, prefix]) : {ok:false,stderr:'pdftoppm.exe não localizado no PATH ou no runtime',error:'POPPPLER_NOT_FOUND'};
-  manifest.visual = { rendered: rendered.ok, error: rendered.ok ? null : (rendered.error || rendered.stderr.slice(0, 1000)), prefix,
-    files: rendered.ok ? fs.readdirSync(directory).filter(name => /^pdf-page-\d+\.png$/.test(name)).map(name => path.join(directory, name)) : [] };
+  manifest.visual = renderPdfPages(file, directory, runtime, info, manifest.pageCount);
   manifest.imageAudit = {
     count: manifest.images.length,
     outside: manifest.images.filter(image => image.outside),
@@ -292,4 +314,4 @@ async function auditPdf(file, directory, options = {}) {
   return manifest;
 }
 
-module.exports = { auditPdf, pdfInfo, popplerExecutable };
+module.exports = { auditPdf, pdfInfo, popplerExecutable, renderPdfPages, resolvePopplerRuntime };
