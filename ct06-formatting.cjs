@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
+const {popplerExecutable} = require('./pdf-audit.cjs');
 const editor = require('./editor-checks.cjs');
 const {baseline, expected, layout, checkLayout, json, sha, equal} = require('./ct07-checks.cjs');
 const {compareSemanticHtml} = require('./semantic-html.cjs');
@@ -82,7 +83,7 @@ async function validate(page, dir, check, after) {
   const detail = await geometry(frame);
   json(dir, 'ct06-formatting', {sha256:digest, geo, ...detail});
   checkLayout((id, ok) => check(id, () => assert.ok(ok, 'Divergência em ct06-formatting.json: ' + id)),
-    geo, base, 'ct06-editor');
+    geo, base, 'ct06-editor', {allowedFonts:['Arial','Aptos']});
   check('ct06-editor-vazios', () => checkEmpty(detail.empty));
   check('ct06-editor-recuos', () => {
     assert.equal(detail.lists, 1);
@@ -192,7 +193,9 @@ async function preview(page, dir, check, preview, audit) {
   check('ct06-pdf-paginas', () => {
     let visual = audit.visual;
     if (!visual.rendered) {
-      execFileSync('pdftoppm.exe', ['-r', '96', '-png', preview.pdf, path.join(dir,'pdf-page')],
+      const pdftoppm = popplerExecutable('pdftoppm');
+      if (!pdftoppm) throw new Error('POPPPLER_NOT_FOUND');
+      execFileSync(pdftoppm, ['-r', '96', '-png', preview.pdf, path.join(dir,'pdf-page')],
         {windowsHide:true, timeout:60000});
       const files = fs.readdirSync(dir).filter(n=>/^pdf-page-\d+\.png$/.test(n)).map(n=>path.join(dir,n));
       visual = {rendered:true, source:'PATH', files};

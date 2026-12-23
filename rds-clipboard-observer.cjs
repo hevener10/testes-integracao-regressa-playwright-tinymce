@@ -46,16 +46,24 @@ function normalize({ sequence, formats, values: encoded, files, images }) {
   };
   const { html, partial } = htmlFragment(bytes('HTML Format', 'text/html'));
   const rtf = bytes('Rich Text Format', 'text/rtf').toString('latin1').replace(/\0+$/, '');
-  const plain = (encoded.UnicodeText ? bytes('UnicodeText').toString('utf16le') :
-    encoded['text/plain'] ? bytes('text/plain').toString('utf8') :
-      new TextDecoder('windows-1252').decode(bytes('Text'))).replace(/\0+$/, '');
+  const format = encoded.UnicodeText ? 'UnicodeText' : encoded['text/plain'] ? 'text/plain' : 'Text';
+  const raw = bytes(format);
+  const decoded = format === 'Text' ? new TextDecoder('windows-1252').decode(raw)
+    : raw.toString(format === 'UnicodeText' ? 'utf16le' : 'utf8');
+  // GlobalSize pode incluir bytes além do terminador de CF_UNICODETEXT/CF_TEXT.
+  // Procurar o terminador depois da decodificação, nunca byte a byte em UTF-16.
+  const firstNul = decoded.indexOf('\0');
+  const plain = format !== 'text/plain' && firstNul >= 0
+    ? decoded.slice(0, firstNul) : decoded.replace(/\0+$/, '');
+  const plainInfo = {format, bytes: raw.length, rawLength: decoded.length, firstNul, logicalLength: plain.length};
   const fingerprint = hash(JSON.stringify([
     formats.map(f => [f.name, f.bytes, f.sha256, f.error]).sort(),
     files.map(f => f.nameHash).sort()
   ]));
   return {
     sequence: sequence || null, fingerprint, formats, files, images,
-    values: { html, plain, rtf }, htmlPartial: partial, capturedAt: new Date().toISOString()
+    values: { html, plain, rtf, rawPlain: raw, plainInfo, dib: bytes('DeviceIndependentBitmap') },
+    htmlPartial: partial, capturedAt: new Date().toISOString()
   };
 }
 

@@ -23,7 +23,8 @@ public static class ClipboardReader {
         var handle = GetClipboardData(format);
         if (handle == IntPtr.Zero) return null;
         var size = GlobalSize(handle).ToUInt64();
-        if (size > 64*1024*1024) throw new InvalidOperationException();
+        // O DER enviado pelo Word tem aproximadamente 72 MB em Rich Text Format.
+        if (size > 96*1024*1024) throw new InvalidOperationException();
         if (size == 0) return new byte[0];
         var pointer = GlobalLock(handle);
         if (pointer == IntPtr.Zero) return null;
@@ -115,7 +116,9 @@ try {
             if ($null -eq $bytes) { throw 'UNAVAILABLE' }
             $entry.bytes = $bytes.Length
             $entry.sha256 = Hash-Bytes $bytes
-            if (!$entry.mime) { $values[$format] = [Convert]::ToBase64String($bytes) }
+            if (!$entry.mime -or ($id -eq 8 -and $env:CT06_SOURCE_FILE -match '\.(png|jpe?g)$')) {
+                $values[$format] = [Convert]::ToBase64String($bytes)
+            }
         } catch { $entry.error = 'FORMAT_UNREADABLE' }
     }
     $sequence = Get-Sequence

@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
+const { popplerExecutable } = require('./pdf-audit.cjs');
 const { isDeepStrictEqual: equal } = require('node:util');
 const { auditPdf } = require('./pdf-audit.cjs');
 const { normalize } = require('./editor-checks.cjs');
@@ -112,7 +113,7 @@ async function layout(frame) {
   });
 }
 
-function checkLayout(check,geo,expected,prefix) {
+function checkLayout(check,geo,expected,prefix,options={}) {
   const ordered=geo.numbered.map(item=>item.index);
   const labels=geo.numbered.map(item=>roman((Number(item.start)||1)+item.position));
   check(prefix+'-paragrafos', equal(geo.blocks,expected.blocks), {total:geo.blocks.length,
@@ -120,7 +121,11 @@ function checkLayout(check,geo,expected,prefix) {
   check(prefix+'-lista', equal(ordered,expected.numbered) && equal(labels,markers) &&
     geo.numbered.every(x=>x.tag==='OL' && !x.reversed && x.value===null && x.style==='upper-roman'),labels);
   check(prefix+'-margens', !geo.overflow.length && !geo.hidden.length,{overflow:geo.overflow,hidden:geo.hidden});
-  const changed=geo.fonts.filter(f=>!/^["']?Arial\b/i.test(f.family)||Math.abs(f.size-expected.size)>.1);
+  const allowed=options.allowedFonts || ['Arial'];
+  const changed=geo.fonts.filter(f=>{
+    const family=String(f.family||'').replace(/^['"]|['"]$/g,'').split(',')[0].trim().toLowerCase();
+    return !allowed.some(font=>family===font.toLowerCase()) || Math.abs(f.size-expected.size)>.1;
+  });
   check(prefix+'-fonte',geo.fonts.length>0 && !changed.length,{expectedPt:expected.size,changed});
 }
 
@@ -129,7 +134,9 @@ async function pdf(file,dir,text) {
   if (!result.pageCount)throw Error('PDF_INVALIDO');
   if (!result.visual.rendered) {
     // Algumas instalações têm uma versão do Poppler diferente da fixada pelo executor legado.
-    execFileSync('pdftoppm.exe',['-r','96','-png',file,path.join(dir,'pdf-page')],{windowsHide:true,timeout:60000});
+    const pdftoppm = popplerExecutable('pdftoppm');
+    if (!pdftoppm) throw new Error('POPPPLER_NOT_FOUND');
+    execFileSync(pdftoppm,['-r','96','-png',file,path.join(dir,'pdf-page')],{windowsHide:true,timeout:60000});
     result.visual={rendered:true,source:'PATH',files:fs.readdirSync(dir).filter(n=>/^pdf-page-\d+\.png$/.test(n))};
     json(dir,'pdf-audit',result);
   }

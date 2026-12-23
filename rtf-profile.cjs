@@ -18,29 +18,50 @@ const normalize = text => text.replace(/\s+/g, ' ').trim();
 
 function tableGrid(rows) {
   const cells = [];
-  let above = [];
-  const columns = rows[0].length;
-  for (const [row, entries] of rows.entries()) {
-    if (entries.length !== columns) return null;
-    const current = [];
-    for (const [col, entry] of entries.entries()) {
-      if (entry.horizontal === 'continue') {
-        const previous = entries[col - 1];
-        if (!previous?.horizontal || entry.text || entry.vertical || current[col - 1]?.row !== row) return null;
-        current[col] = current[col - 1];
-        current[col].colspan++;
-      } else if (entry.vertical === 'continue') {
-        if (!rows[row - 1]?.[col].vertical || entry.text || entry.horizontal || above[col].colspan !== 1) return null;
-        current[col] = above[col];
-        current[col].rowspan++;
-      } else {
-        if (entry.horizontal && entry.vertical) return null;
-        current[col] = { row, col, rowspan: 1, colspan: 1, text: entry.text };
-        cells.push(current[col]);
+  // Word omite os divisores internos de uma mesclagem; Excel pode mantê-los
+  // explicitamente com clmgf/clmrg. Conte as colunas pela união dos limites.
+  const edges = new Set(rows.flatMap(r => [r.left, ...r.entries.map(e => e.right)]));
+  if (![...edges].every(Number.isSafeInteger)) return null;
+  const index = new Map([...edges].sort((a,b) => a-b).map((x,i) => [x,i]));
+  const columns = edges.size - 1;
+  const verticalStarts = [];
+  let above = new Map();
+  for (const [row, {left, entries}] of rows.entries()) {
+    const current = new Map();
+    let col = index.get(left);
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i];
+      if (entry.horizontal === 'continue') return null;
+      let end = index.get(entry.right);
+      if (end <= col) return null;
+      if (entry.horizontal === 'start') {
+        if (entries[i+1]?.horizontal !== 'continue') return null;
+        while (entries[i+1]?.horizontal === 'continue') {
+          const next = entries[++i];
+          if (next.text || next.picture || (next.vertical && next.vertical !== entry.vertical)) return null;
+          if (index.get(next.right) <= end) return null;
+          end = index.get(next.right);
+        }
       }
+      const colspan = end - col;
+      if (entry.vertical === 'continue') {
+        const source = above.get(col);
+        if (entry.text || entry.picture || source?.colspan !== colspan) return null;
+        source.rowspan++;
+        current.set(col, source);
+      } else {
+        const cell = { row, col, rowspan: 1, colspan, text: entry.text };
+        cells.push(cell);
+        if (entry.vertical === 'start') {
+          current.set(col, cell);
+          verticalStarts.push(cell);
+        }
+      }
+      col = end;
     }
     above = current;
   }
+  if (verticalStarts.some(c => c.rowspan === 1)) return null;
   return { rows: rows.length, columns, cells };
 }
 
@@ -55,6 +76,7 @@ function profileRtf(rtf) {
   let state, ansi = new TextDecoder('windows-1252'), fallback = 0;
   let text = '', line = '', rows = [], entries = [], definitions = [], merge = {};
   let inTable = false, pictures = 0, complete = false, lastRow = false;
+  let left = 0, picture = false;
   const unsupportedGrid = () => warnings.add('RTF_GRID_UNCERTAIN');
 
   function append(value) {
@@ -89,25 +111,27 @@ function profileRtf(rtf) {
       case 'intbl': inTable = value !== 0; break;
       case 'itap': if (value > 1) unsupportedGrid(); break;
       case 'nestrow': case 'nestcell': unsupportedGrid(); break;
-      case 'trowd': definitions = []; merge = {}; inTable = true; break;
+      case 'trowd': definitions = []; merge = {}; left = 0; inTable = true; break;
+      case 'trleft': left = value; break;
       case 'clmgf': case 'clmrg': merge.horizontal = word === 'clmgf' ? 'start' : 'continue'; break;
       case 'clvmgf': case 'clvmrg': merge.vertical = word === 'clvmgf' ? 'start' : 'continue'; break;
-      case 'cellx': definitions.push(merge); merge = {}; break;
+      case 'cellx': definitions.push({ ...merge, right: value }); merge = {}; break;
       case 'lastrow': lastRow = true; break;
       case 'cell':
-        entries.push(normalize(line));
+        entries.push({ text: normalize(line), picture });
+        picture = false;
         line = '';
         text += ' ';
         break;
       case 'row':
-        if (!entries.length || line.trim() || (definitions.length && definitions.length !== entries.length)) unsupportedGrid();
-        if (entries.length) rows.push(entries.map((value, i) => ({ ...definitions[i], text: value })));
+        if (!entries.length || line.trim() || definitions.length !== entries.length) unsupportedGrid();
+        if (entries.length) rows.push({ left, entries: entries.map((entry, i) => ({ ...definitions[i], ...entry })) });
         entries = []; definitions = []; line = ''; inTable = false;
         if (lastRow) { finishTable(); lastRow = false; }
         break;
       case 'par':
         if (inTable) line += ' ';
-        else { finishTable(); line = ''; }
+        else { finishTable(); line = ''; picture = false; }
         text += ' ';
         break;
     }
@@ -133,7 +157,7 @@ function profileRtf(rtf) {
     if (state.skip) return;
     if (ignore.has(word) || (state.optional && !['shppict','fldrslt'].includes(word))) state.skip = true;
     else if (word === 'fonttbl') state.fontTable = true;
-    else if (word === 'pict') { pictures++; state.skip = true; }
+    else if (word === 'pict') { pictures++; picture = true; state.skip = true; }
     else if (word === 'object' || word === 'shp') { warnings.add('RTF_OBJECT_UNCERTAIN'); state.skip = true; }
   }
 
@@ -195,4 +219,23 @@ function profileRtf(rtf) {
   };
 }
 
-module.exports = { profileRtf };
+// O Excel entrega um RTF simplificado junto do HTML. Só a colagem que escolhe
+// RTF como origem deve ser comparada com as mesclagens desta representação.
+function checkRtfVerticalMerge(check, profile, before, after) {
+  if (profile.source !== 'rtf' || !profile.tables) return;
+  const expected = profile.tables.flatMap((table, index) =>
+    table.cells.filter(cell => cell.rowspan > 1).map(cell => ({index, cell})));
+  if (!expected.length) return;
+  check('ct06-rtf-vertical-merge', () => {
+    for (const {index, cell} of expected) {
+      const table = after.tables[before.tables.length + index];
+      const observed = table?.cells.find(c => c.row === cell.row && c.col === cell.col);
+      if (observed?.rowspan !== cell.rowspan || observed.colspan !== cell.colspan ||
+          normalize(observed.text) !== normalize(cell.text) || table.cells.length !== profile.tables[index].cells.length) {
+        throw new Error(`Mesclagem RTF divergente na tabela ${index+1}, linha ${cell.row+1}, coluna ${cell.col+1}.`);
+      }
+    }
+  });
+}
+
+module.exports = { profileRtf, checkRtfVerticalMerge };

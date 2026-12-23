@@ -1,3 +1,4 @@
+param([string]$SourceFile)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms
@@ -12,8 +13,10 @@ public static class RequestWindow {
 '@
 
 $command = $env:CT06_COMMAND
-if ($command -cnotmatch '^Copiar Conteudo do arquivo [^\r\n]+$') { exit 1 }
-Remove-Item Env:CT06_COMMAND
+if (!$SourceFile) {
+    if ($command -cnotmatch '^Copiar Conteudo do arquivo [^\r\n]+$') { exit 1 }
+    Remove-Item Env:CT06_COMMAND
+}
 
 # O Notepad do Windows 11 pode reutilizar o processo mesmo em outra janela.
 function Get-NotepadEditors {
@@ -37,7 +40,7 @@ function Close-RequestTab {
     if ([RequestWindow]::GetForegroundWindow().ToInt64() -ne $target.Window -or
         !$target.Editor.Current.HasKeyboardFocus) { return }
     $current = $value.Current.Value
-    if ($current.Length -and $current -cne $request) { return }
+    if ($current.Length -and ($current -replace '\r\n?', "`n") -cne ($request -replace '\r\n?', "`n")) { return }
     if ($current.Length) { $value.SetValue('') }
     if ($value.Current.Value.Length -or !$target.Editor.Current.HasKeyboardFocus -or
         [RequestWindow]::GetForegroundWindow().ToInt64() -ne $target.Window) { return }
@@ -85,7 +88,7 @@ if ($value.Current.IsReadOnly -or $value.Current.Value.Length) {
 try {
     Assert-RequestFocus
     $requestTime = [DateTime]::Now.ToString('HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)
-    $request = "$requestTime - $command"
+    $request = if ($SourceFile) { [IO.File]::ReadAllText($SourceFile) } else { "$requestTime - $command" }
     $value.SetValue($request)
     Assert-RequestFocus
     [Windows.Forms.SendKeys]::SendWait('^a')
@@ -93,6 +96,17 @@ try {
     # A resposta pode substituir o comando durante o Ctrl+C ou ao fechar a aba.
     $beforeCopy = [RequestWindow]::GetClipboardSequenceNumber()
     [Windows.Forms.SendKeys]::SendWait('^c')
+    if ($SourceFile) {
+        $deadline = [DateTime]::UtcNow.AddSeconds(4)
+        do {
+            Start-Sleep -Milliseconds 100
+            $actual = [Windows.Forms.Clipboard]::GetText()
+            if ([RequestWindow]::GetClipboardSequenceNumber() -ne $beforeCopy -and
+                ($actual -replace '\r\n?', "`n") -ceq ($request -replace '\r\n?', "`n")) { break }
+        } while ([DateTime]::UtcNow -lt $deadline)
+        if (($actual -replace '\r\n?', "`n") -cne ($request -replace '\r\n?', "`n") -or
+            [RequestWindow]::GetClipboardSequenceNumber() -eq $beforeCopy) { throw 'NOTEPAD_CLIPBOARD_TIMEOUT' }
+    }
     @{beforeCopy=$beforeCopy; requestTime=$requestTime; sentAt=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Compress
 } finally {
     try { Close-RequestTab }

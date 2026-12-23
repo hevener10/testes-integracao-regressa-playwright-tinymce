@@ -143,28 +143,63 @@ async function payloadContent(page){
     return component.getTxtAsHtml();
   });
 }
-async function requestFromButton(page,name,endpoint,directory,label){
+async function requestFromButton(page,name,endpoint,directory,label,timeout=30000){
   const { URL: NodeURL } = require('node:url');
-  const responsePromise=page.waitForResponse(r=>new NodeURL(r.url()).pathname===endpoint,{timeout:30000}).catch(e=>({error:e.message}));
+  const timing={click:new Date().toISOString(),timeout};
+  const record=()=>json(path.join(directory,label+'-timing.json'),timing);
+  const requestPromise=page.waitForRequest(r=>r.method()==='POST'&&new NodeURL(r.url()).pathname===endpoint,{timeout:30000})
+    .then(request=>{timing.request=new Date().toISOString();return request;},()=>null);
   await page.getByRole('button',{name,exact:true}).click();
-  const response=await responsePromise;
-  if(response.error){
+  const request=await requestPromise;
+  if(!request){
     const notifications=await page.locator('.tox-notification,.mat-snack-bar-container,.p-toast-message').allTextContents();
     json(path.join(directory,`${label}-blocked.json`),{endpoint,notifications,body:(await page.locator('body').innerText()).slice(-1800)});
-    const error=new Error(`NO_REQUEST_FROM_${name}: ${notifications.join(' ')||response.error}`);
+    record();
+    const error=new Error(`NO_REQUEST_FROM_${name}: ${notifications.join(' ')||'nenhum POST em 30 s'}`);
     error.category=notifications.some(n=>/tabela|conteúdo|dimens|imagem|área útil/i.test(n))?'produto':'automacao';
     throw error;
   }
-  const request=response.request();
+  let timer;
+  const deadline=new Promise((_,reject)=>{
+    timer=setTimeout(()=>reject(blocked('PREVIEW_RESPONSE_TIMEOUT','Tempo excedido aguardando o PDF.')),timeout);
+  });
+  let response,bytes;
+  try{
+    timing.requestBytes=request.postDataBuffer()?.length;
+    response=await Promise.race([request.response(),deadline]);
+    if(!response)throw blocked('REQUEST_FAILED',request.failure()?.errorText||'Falha de rede.');
+    timing.response=new Date().toISOString();
+    bytes=await Promise.race([response.body(),deadline]);
+    timing.responseBytes=bytes.length;
+  }finally{
+    clearTimeout(timer);
+    timing.finished=new Date().toISOString();
+    record();
+  }
   let requestBody;try{requestBody=request.postDataJSON();}catch{requestBody={raw:request.postData()};}
   json(path.join(directory,`${label}-request.json`),{method:request.method(),url:request.url(),body:requestBody});
-  const bytes=await response.body();
   const metadata={method:request.method(),url:response.url(),status:response.status(),contentType:response.headers()['content-type']||'',bytes:bytes.length,signature:bytes.subarray(0,8).toString('ascii')};
   json(path.join(directory,`${label}-response.json`),metadata);
   return {metadata,bytes,requestBody};
 }
 async function preview(page,dir){
-  const result=await requestFromButton(page,'Visualizar documento',`/api/judiciaria/documentos/visualizar/${PROCESS_NUMBER}`,dir,'preview');
+  const endpoint=`/api/judiciaria/documentos/visualizar/${PROCESS_NUMBER}`;
+  // Permite validar o jar local sem interromper o serviço aberto na IDE.
+  const url=target.origin+endpoint;
+  const local=process.env.PREVIEW_LOCAL_18097==='true';
+  const forward=async route=>{
+    const response=await route.fetch({url:'http://127.0.0.1:18097'+endpoint,timeout:120000,maxRedirects:0});
+    await route.fulfill({response});
+  };
+  if(local)await page.route(url,forward);
+  let result;
+  try{
+    result=await requestFromButton(page,'Visualizar documento',endpoint,dir,'preview',
+      process.env.SCENARIOS==='CT-06'?120000:30000);
+  }finally{
+    if(local)await page.unroute(url,forward);
+  }
+  if(local)json(path.join(dir,'preview-local.json'),{backend:'127.0.0.1:18097',endpoint});
   assert.equal(result.metadata.status,200,'prévia HTTP diferente de 200');
   assert.match(result.metadata.contentType,/application\/pdf/i,'prévia não retornou PDF');
   assert.ok(result.metadata.signature.startsWith('%PDF-'),'assinatura PDF inválida');

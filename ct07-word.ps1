@@ -33,6 +33,8 @@ public static class Ct07Windows {
 
 function Save-WordWindow([IntPtr]$Handle, [string]$Path) {
     Add-Type -AssemblyName System.Drawing
+    $shell = New-Object -ComObject WScript.Shell
+    [void]$shell.AppActivate([int][Ct07Windows]::ProcessId($Handle))
     [void][Ct07Windows]::SetForegroundWindow($Handle)
     Start-Sleep -Milliseconds 400
     if ([Ct07Windows]::IsIconic($Handle) -or [Ct07Windows]::GetForegroundWindow() -ne $Handle) {
@@ -276,7 +278,8 @@ try {
     }
     try {
         if ($exclusive -and $null -ne $word -and $word.Documents.Count -eq 0 -and $word.ProtectedViewWindows.Count -eq 0) {
-            $word.Quit(0)
+            $saveChanges = 0
+            $word.Quit([ref]$saveChanges)
         }
     } catch {
         [Console]::Error.WriteLine("CT-07: falha ao encerrar o Word: $($_.Exception.Message)")

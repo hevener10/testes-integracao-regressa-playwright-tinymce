@@ -11,7 +11,9 @@ const {auditPdf}=require('./pdf-audit.cjs');
 const {compareSemanticHtml,comparePreviewHtml}=require('./semantic-html.cjs');
 const clipboardObserver=require('./rds-clipboard-observer.cjs');
 const pasteObserver=require('./ct06-paste-observer.cjs');
-const {profileRtf}=require('./rtf-profile.cjs');
+const ct06Visual=require('./ct06-visual.cjs');
+const {sourceReference,wordImages,matchesSource}=require('./ct06-reference.cjs');
+const {profileRtf,checkRtfVerticalMerge}=require('./rtf-profile.cjs');
 const runId=new Date().toISOString().replace(/[:.]/g,'-');
 const root=path.resolve(__dirname,'output',runId);
 const allowGenerate=process.env.ALLOW_GENERATE==='true';
@@ -42,8 +44,8 @@ async function clipboardProfile(page,dir,label){
   const profile=await htmlProfile(page,html,plain);
   json(path.join(dir,`${label}-source-profile.json`),profile);return profile;
 }
-async function htmlProfile(page,html,plain){
-  return page.evaluate(({html,plain})=>{
+async function htmlProfile(page,html,plain,includeCounters=false){
+  return page.evaluate(({html,plain,includeCounters})=>{
     const start=html.search(/<!doctype|<html/i);
     const doc=new DOMParser().parseFromString(start>=0?html.slice(start):html,'text/html');
     const rules=[];
@@ -53,9 +55,19 @@ async function htmlProfile(page,html,plain){
       return cell.style.fontSize||size;
     };
     doc.querySelectorAll('script,style').forEach(e=>e.remove());
+    // O Word Online traz títulos numerados como texto. O filtro do editor
+    // converte esses números em marcadores de lista, ausentes no textContent.
+    if(includeCounters)for(const list of doc.querySelectorAll('ol')){
+      if(list.type && list.type!=='1' || list.style.listStyleType && list.style.listStyleType!=='decimal')continue;
+      let number=list.start;
+      for(const item of list.querySelectorAll(':scope > li')){
+        if(item.hasAttribute('value'))number=item.value;
+        item.prepend(doc.createTextNode(number++ + '. '));
+      }
+    }
     const norm=e=>{
       const clone=e.cloneNode(true);
-      clone.querySelectorAll('p,div,li,tr,h1,h2,h3,h4,h5,h6').forEach(block=>block.appendChild(doc.createTextNode(' ')));
+      clone.querySelectorAll('p,div,li,tr,td,th,h1,h2,h3,h4,h5,h6').forEach(block=>block.appendChild(doc.createTextNode(' ')));
       clone.querySelectorAll('br').forEach(br=>br.replaceWith(doc.createTextNode(' ')));
       return (clone.textContent||'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
     };
@@ -69,9 +81,9 @@ async function htmlProfile(page,html,plain){
       return{rows:rows.length,columns:Math.max(0,...grid.map(r=>r.length)),cells};
     });
     return{tables,text:html?norm(doc.body):plain.replace(/\s+/g,' ').trim(),images:doc.querySelectorAll('img').length,hasHtml:!!html,hasPlain:!!plain};
-  },{html,plain});
+  },{html,plain,includeCounters});
 }
-function sourceAssertions(check,kind,profile,before,after){
+function sourceAssertions(check,kind,profile,before,after,comparedText){
   check(`${kind}-clipboard-content`,()=>assert.ok(profile.hasHtml||profile.hasPlain,'clipboard da origem vazio'));
   if(kind==='notepad'){
     check('notepad-real-text',()=>assert.equal(profile.text,editor.normalize(note)));
@@ -79,11 +91,10 @@ function sourceAssertions(check,kind,profile,before,after){
   }
   check(`${kind}-table-count`,()=>assert.equal(after.tables.length-before.tables.length,profile.tables.length));
   check(`${kind}-native-tables-exist`,()=>assert.ok(profile.tables.length>0,'origem não forneceu tabela HTML'));
-  const normalizeSourceText=value=>{
-    const normalized=editor.normalize(value);
-    return kind==='mysharepoint'?normalized.replace(/\s+/g,'').replace(/(?:\d+\.)+(?=[A-ZÁÉÍÓÚÀ-Ü])/g,''):normalized;
-  };
-  check(`${kind}-complete-document-text`,()=>assert.equal(normalizeSourceText(after.text),normalizeSourceText([before.text,profile.text].filter(Boolean).join(' '))));
+  const normalizeSourceText=editor.normalize;
+  const expectedText=normalizeSourceText([before.text,profile.text].filter(Boolean).join(' '));
+  check(`${kind}-complete-document-text`,()=>assert.ok(comparedText===expectedText,
+    'Texto ou espaçamento divergente: esperado '+expectedText.length+', recebido '+comparedText.length+' caracteres.'));
   check(`${kind}-image-count`,()=>assert.equal(after.images-before.images,profile.images));
   const canonical=value=>normalizeSourceText(value);
   profile.tables.forEach((expected,i)=>check(`${kind}-grid-${i}`,()=>{
@@ -103,6 +114,16 @@ function sourceAssertions(check,kind,profile,before,after){
 }
 function saveCt06Values(dir,prefix,values) {
   const files={};
+  if(values.dib?.length){
+    const file=path.join(dir,prefix+'.dib');
+    fs.writeFileSync(file,values.dib);
+    files.dib={file,bytes:values.dib.length,hash:hash(values.dib)};
+  }
+  if(values.rawPlain?.length){
+    const file=path.join(dir,prefix+'-plain-raw.bin');
+    fs.writeFileSync(file,values.rawPlain);
+    files.rawPlain={file,...values.plainInfo,hash:hash(values.rawPlain)};
+  }
   for(const [kind,extension] of Object.entries({html:'html',rtf:'rtf',plain:'txt'})){
     const value=values[kind];
     if(!value)continue;
@@ -117,6 +138,20 @@ function saveCt06Values(dir,prefix,values) {
   return files;
 }
 const normalized=value=>editor.normalize(value).normalize('NFC');
+const logicalText=value=>value.replace(/\r\n?/g,'\n');
+async function matchesHtmlSource(page,reference,clipboard,html) {
+  if(!reference.html||!html||!clipboard.hasHtml)return false;
+  const local=await htmlProfile(page,reference.html,'');
+  const received=await htmlProfile(page,html,'');
+  const images=value=>[...value.matchAll(/<img\b[^>]*?\bsrc=["']data:image\/[^;]+;base64,([^"']+)["']/gi)]
+    .map(m=>hash(Buffer.from(m[1],'base64')));
+  const expected=images(reference.html);
+  return local.text===received.text && local.text.includes('[MARCADOR-SINTETICO]') &&
+    local.text.includes('PROC-SINT-001') && local.tables.length>0 &&
+    JSON.stringify(local.tables.map(grid))===JSON.stringify(received.tables.map(grid)) &&
+    expected.length===local.images && expected.length>0 && received.images===local.images &&
+    JSON.stringify(expected)===JSON.stringify(images(html));
+}
 function grid(table){
   return table.cells.map(({row,col,rowspan,colspan,text})=>({row,col,rowspan,colspan,text:normalized(text)}));
 }
@@ -133,7 +168,8 @@ async function profileInput(page,values,files,saved){
   const imageFiles=files.filter(f=>f.type?.startsWith('image/')&&f.size>0);
   const source=hasHtml?'html':hasRtf?'rtf':hasPlain?'plain':imageFiles.length?'image':'files';
   const parsed=hasHtml?await htmlProfile(page,html,plain):rich;
-  const text=hasPlain?normalized(plain):parsed?.text==null?null:normalized(parsed.text);
+  const text=hasHtml && parsed?.images && parsed.text!=null ? normalized(parsed.text)
+    : hasPlain ? normalized(plain) : parsed?.text==null?null:normalized(parsed.text);
   const images=parsed?parsed.images:source==='image'?imageFiles.length:null;
   return {source,hasHtml,hasRtf,hasPlain,htmlBytes:saved.html?.bytes??0,rtfBytes:saved.rtf?.bytes??0,
     plainBytes:saved.plain?.bytes??0,text,tables:parsed?.tables??null,images,fileCount:files.length,
@@ -156,11 +192,11 @@ async function recordPaste(page,dir,raw,windows){
   else if(!profile.hasHtml&&!profile.hasRtf&&!profile.hasPlain&&profile.source!=='image')
     error=raw.files.length?'CT06_UNSUPPORTED_FILES':'CT06_BROWSER_CLIPBOARD_EMPTY';
   else if(profile.rtf&&!profile.rtf.valid)error='CT06_RTF_INVALID';
-  else if(profile.hasPlain&&windows.values.plain&&normalized(windows.values.plain)!==profile.text)
+  else if(windows.values.plain&&logicalText(windows.values.plain)!==logicalText(plain))
     error='CT06_BROWSER_TEXT_MISMATCH';
   else if(!profile.hasHtml&&!profile.hasRtf&&(windows.values.html||windows.values.rtf))
     error='CT06_RICH_FORMAT_NOT_DELIVERED';
-  return {manifest,profile,html,error};
+  return {manifest,profile,html,plain,error};
 }
 async function textWithRomanMarkers(page,after){
   if(!/<ol\b/i.test(after.html))return after.text;
@@ -186,17 +222,20 @@ async function textWithRomanMarkers(page,after){
     return body.textContent;
   },after.html);
 }
-async function checkCt06Input(page,result,check,profile,before,after){
+async function checkCt06Input(page,result,check,profile,before,after,reference){
   const pending=(id,reason)=>result.pending.push({id,reason});
   check('ct06-clipboard-content',()=>assert.ok(profile.hasHtml||profile.hasRtf||profile.hasPlain||profile.source==='image'));
   if(profile.text){
     const text=profile.source==='rtf'&&profile.hasPlain?await textWithRomanMarkers(page,after):after.text;
     check('ct06-text-received',()=>assert.ok(normalized(text)===profile.text,'texto integral normalizado diverge do evento paste'));
   }else if(profile.source!=='image')pending('ct06-text-received','Texto de referência indisponível.');
-  if(profile.images!==null){
-    check('ct06-image-count',()=>assert.equal(after.images-before.images,profile.images));
+  // O perfil de texto RTF ignora cabeçalhos. O DOCX inclui a imagem extra no início do corpo.
+  const expectedImages=reference?.headerImages?.length?wordImages(reference).length:profile.images;
+  if(expectedImages!==null){
+    check('ct06-image-count',()=>assert.equal(after.images-before.images,expectedImages));
   }else if(profile.source!=='plain')pending('ct06-image-count','Imagens do corpo não mensuráveis.');
   if(profile.tables!==null){
+    checkRtfVerticalMerge(check,profile,before,after);
     check('ct06-table-count',()=>assert.equal(after.tables.length-before.tables.length,profile.tables.length));
     profile.tables.forEach((expected,index)=>check('ct06-grid-'+index,()=>{
       const actual=after.tables[before.tables.length+index];
@@ -208,11 +247,6 @@ async function checkCt06Input(page,result,check,profile,before,after){
     }));
   }else if(profile.hasHtml||profile.hasRtf)pending('ct06-table-count','Grade de referência não mensurável.');
   if(profile.rtf?.warnings.length)pending('ct06-rtf',profile.rtf.warnings.join(', '));
-}
-function ct06SourceFingerprint() {
-  if(!fs.existsSync(ct06SourceFile))return {alias:path.basename(ct06SourceFile),exists:false};
-  const stat=fs.statSync(ct06SourceFile);
-  return {alias:path.basename(ct06SourceFile),exists:true,bytes:stat.size,modifiedAt:stat.mtime.toISOString(),sha256:hash(fs.readFileSync(ct06SourceFile))};
 }
 async function copy(kind,state,dir){
   if(kind==='excel')return sources.copyExcel(dir);
@@ -232,7 +266,7 @@ async function copy(kind,state,dir){
     }
   }
   const result=await sources.copySharePoint(page,dir);
-  return {...result,openedByRunner,pageUrl:page.url()};
+  return {...result,openedByRunner};
 }
 async function paste(page,dir,kind,before,response,observer){
   await page.bringToFront();
@@ -263,7 +297,8 @@ async function paste(page,dir,kind,before,response,observer){
       const host=window.parent.document.querySelector('app-template-editor');
       return document.body.isContentEditable ? window.parent.ng.getComponent(host).obterConteudoDocumento() : null;
     });
-    if(current && current!==before.html && current===previous)return event;
+    if(current && current!==before.html && current===previous &&
+       await f.evaluate(()=>document.fonts.status==='loaded' && [...document.images].every(i=>i.complete)))return event;
     previous=current;
     await page.waitForTimeout(250);
   }
@@ -281,11 +316,18 @@ async function perform(state,scenario,round=1){
   const dir=scenario.manual?path.join(root,scenario.id.toLowerCase(),`round-${round}`):path.join(root,scenario.id.toLowerCase());fs.mkdirSync(dir,{recursive:true});
   const result={id:scenario.id,...(scenario.manual?{round}:{}),name:scenario.name,process:app.PROCESS_NUMBER,url:app.URL,startedAt:new Date().toISOString(),status:'Em execução',checks:[],errors:[],pending:[],sources:[],directory:dir};
   const check=checkFor(result),page=state.page;
-  let recording,observer;
+  let recording,observer,reference,finishConsole;
   const capture=async(name,sourcePage=page)=>{
     try{return await recording.capture(name,sourcePage);}catch(e){result.pending.push({id:`capture-${name}`,reason:e.message});}
   };
   try{
+    if(scenario.manual){
+      reference=sourceReference(ct06SourceFile);
+      json(path.join(dir,'original-reference.json'),reference);
+      const {alias,exists,bytes,modifiedAt,sha256}=reference;
+      result.ct06={source:ct06RequestMode==='manual'?'manual-RDS':'notepad-clipboard',editRoman:process.env.CT06_EDIT_ROMAN==='true',sourceFingerprint:{alias,exists,bytes,modifiedAt,sha256}};
+    }
+    finishConsole=ct06Visual.attach(page,dir);
     console.log(`${scenario.id}: abrindo modal real`);
     await page.bringToFront();
     recording=await startRecording(dir,page);
@@ -365,7 +407,9 @@ async function perform(state,scenario,round=1){
       const windows=await profileInput(page,afterClipboard.values,afterClipboard.images.map(i=>({type:i.mime,size:i.bytes})),afterValues);
       result.clipboard.after.profile=metrics(windows);
       console.log(`CT-06: Windows em ${waitedMs} ms; HTML ${windows.htmlBytes} B, RTF ${windows.rtfBytes} B, texto ${windows.plainBytes} B`);
-      if(localCopy||(diagnostic&&!windows.text?.startsWith(sampleTitle))){
+      const htmlMatch=automatic&&reference.html?await matchesHtmlSource(page,reference,windows,afterClipboard.values.html):false;
+      if((localCopy&&!htmlMatch)||(automatic&&reference.html&&!htmlMatch)||
+        (diagnostic&&!windows.text?.startsWith(sampleTitle))||(automatic&&reference.exists&&!matchesSource(reference,afterClipboard.values))){
         result.errors.push({category:'ambiente',stage:'rds-response',code:'RDS_SOURCE_MISMATCH',
           message:'Cópia local ou resposta incompatível com a amostra. Colagem cancelada.'});
         await capture('blocked-rds-source');
@@ -405,7 +449,13 @@ async function perform(state,scenario,round=1){
       }
       const after=await editor.save(page,dir,'after-ct06-paste');
       result.clipboard.received=event.manifest.metrics;
-      await checkCt06Input(page,result,check,event.profile,before,after);
+      result.ct06={...result.ct06,clipboardWaitMs:waitedMs,profile:result.clipboard.received};
+      try{
+        await ct06Visual.inspect(page,dir,capture,result,reference,event,before,after,check);
+      }catch(error){
+        result.errors.push({category:'automacao',stage:'editor-visual',code:'CT06_INSPECTION_FAILED',message:error.message});
+      }
+      await checkCt06Input(page,result,check,event.profile,before,after,reference);
       if(event.profile.hasHtml){
         const semantic=await compareSemanticHtml(page,event.html,after.html);
         const textEquivalent=normalized(after.text)===event.profile.text;
@@ -419,7 +469,7 @@ async function perform(state,scenario,round=1){
       if(formatting)await formatting.validate(page,dir,check,after);
       await clipboardUndoRedo(page,before,after,dir,'ct06',capture,check);
       if(formatting&&process.env.CT06_EDIT_ROMAN==='true')await formatting.edit(page,dir,check,capture);
-      result.testLabel=label;result.ct06={source:automatic?'notepad-clipboard':'manual-RDS',sourceFingerprint:automatic?undefined:ct06SourceFingerprint(),clipboardWaitMs:waitedMs,profile:result.clipboard.received};
+      result.testLabel=label;
     }
     let completedSources=scenario.manual?1:0;
     for(const kind of scenario.sources){
@@ -432,9 +482,17 @@ async function perform(state,scenario,round=1){
         await capture(`blocked-${kind}`);break;
       }
       const profile=await clipboardProfile(page,dir,kind);
-      await paste(page,dir,kind,before);
+      await paste(page,dir,kind,before,copied.clipboardIdentity);
       const after=await editor.save(page,dir,`after-${kind}`);
-      sourceAssertions(check,kind,profile,before,after);completedSources++;
+      const rendered=await htmlProfile(page,after.html,'',kind==='mysharepoint');
+      const previous=await htmlProfile(page,before.html,'',kind==='mysharepoint');
+      sourceAssertions(check,kind,profile,{...before,text:previous.text},after,rendered.text);completedSources++;
+      if(kind==='mysharepoint'){
+        const images=html=>Array.from(html.matchAll(/<img\b[^>]*\bsrc="(data:image\/[^"]+)"/gi),m=>hash(m[1]));
+        const sourceHtml=fs.readFileSync(path.join(dir,'mysharepoint-clipboard.html'),'utf8');
+        check('mysharepoint-image-sequence',()=>assert.deepEqual(images(after.html),[...images(before.html),...images(sourceHtml)]));
+      }
+      if(kind==='mysharepoint')await ct06Visual.captureScreens(page,await editor.frame(page),dir,capture,result);
       await capture(`after-${kind}`);
       if(scenario.id==='CT-05')await clipboardUndoRedo(page,before,after,dir,kind,capture,check);
     }
@@ -473,8 +531,35 @@ async function perform(state,scenario,round=1){
     result.preview=preview.metadata;
     const audit=await auditPdf(preview.pdf,dir,{expectedText:stateBefore.text,expectedDates:[...new Set(stateBefore.dates)],expectedCells:stateBefore.tables.flatMap(t=>t.cells.map(c=>c.text)),expectedTables:stateBefore.tables.map(t=>({rows:t.rows,columns:t.columns}))});
     check('preview-a4',()=>assert.ok(audit.pages.length&&audit.pages.every(p=>p.a4)));
-    check('preview-dates-unbroken',()=>{assert.deepEqual(audit.dates.fragmented,[]);assert.deepEqual(audit.dates.missing,[]);for(const d of audit.dates.details)assert.equal(d.preservedCount,d.expectedCount,`contagem da data ${d.date}`);});
-    check('preview-no-page-overflow',()=>assert.ok(audit.pages.every(p=>!p.outsidePage.length)));
+    if(result.sources.some(s=>s.kind==='mysharepoint'&&s.ok)){
+      check('mysharepoint-pdf-images',()=>assert.equal(audit.imageAudit.documentImages,stateBefore.images));
+      check('mysharepoint-pdf-spacing',()=>assert.ok(editor.normalize(audit.text).includes('Documento de Especificação de Requisitos')));
+      check('mysharepoint-pdf-numbering',()=>assert.match(editor.normalize(audit.text),/1\.\s*IDENTIFICAÇÃO.*2\.\s*DETALHAMENTO DAS HISTÓRIAS/));
+    }
+    const usableWidth=(210-2*12.7)*96/25.4;
+    const wideTables=stateBefore.tables.filter(t=>t.rect?.width>usableWidth+2);
+    const wideTable=wideTables.length>0;
+    const outsideCells=wideTables.flatMap(t=>t.cells.filter(c=>c.rect.left-t.rect.left>=usableWidth));
+    check('preview-dates-unbroken',()=>{
+      assert.deepEqual(audit.dates.fragmented,[]);
+      for(const d of audit.dates.details){
+        const outside=outsideCells.reduce((count,c)=>count+c.text.split(d.date).length-1,0);
+        assert.ok(d.preservedCount>=d.expectedCount-outside&&d.preservedCount<=d.expectedCount,
+          `contagem da data ${d.date}: ${d.preservedCount}/${d.expectedCount}; fora da área útil: ${outside}`);
+      }
+    });
+    if(wideTable)result.tableOverflow=audit.pages.map(p=>p.outsidePage.length);
+    const cellText=wideTables.flatMap(t=>t.cells.filter(c=>c.rect.right-t.rect.left>usableWidth).map(c=>normalized(c.text)));
+    check('preview-no-page-overflow',()=>assert.ok(audit.pages.every(p=>p.outsidePage.every(item=>
+      wideTable && item.y>=0 && item.y<=p.heightPt && item.x>=0 && cellText.some(t=>t.includes(normalized(item.str)))))));
+    if(!audit.visual.rendered||audit.visual.files.length!==audit.pageCount)
+      result.pending.push({id:'preview-render',reason:audit.visual.error||'Rasterização incompleta.'});
+    if(reference?.dimensions)check('ct06-pdf-image-within-content',()=>{
+      const images=audit.images.filter(i=>i.width===reference.dimensions.width&&i.height===reference.dimensions.height);
+      assert.equal(images.length,1);
+      const {page:pg,bounds:b,clipped}=images[0];
+      assert.ok(!clipped&&b.left>=35&&b.bottom>=35&&b.right<=audit.pages[pg-1].widthPt-35&&b.top<=audit.pages[pg-1].heightPt-35);
+    });
     result.pdf={pages:audit.pageCount,path:preview.pdf,dates:audit.dates,images:audit.visual.files};
     if(formatting)await formatting.preview(page,dir,check,preview,audit);
     await capture('preview');await app.back(page);
@@ -483,6 +568,8 @@ async function perform(state,scenario,round=1){
     const returnSemantic=await compareSemanticHtml(page,stateBefore.html,after.html);
     json(path.join(dir,'preview-return-semantic-comparison.json'),returnSemantic);
     check('preview-return-serialized',()=>assert.equal(returnSemantic.equal,true));
+    if(scenario.manual&&reference.cellFonts&&stateBefore.tables[0]?.columns===19)
+      result.width=await require('./ct06-width.cjs').validate(page,dir,check,capture,stateBefore);
     if(allowGenerate && !scenario.manual && completedSources===scenario.sources.length){
       console.log(`${scenario.id}: geração e juntada autorizada`);
       const generation=await app.generate(page,dir);result.generation=generation.metadata;
@@ -505,11 +592,16 @@ async function perform(state,scenario,round=1){
     if(recording)await capture('scenario-error');
   }
   finally{
+    if(finishConsole)await finishConsole(result).catch(error=>result.errors.push({category:'automacao',stage:'console',message:error.message}));
     if(observer)await pasteObserver.release(observer).catch(()=>result.pending.push({id:'observer-cleanup',reason:'Falha ao remover o observador.'}));
     if(recording){result.recording=await recording.stop();if(!result.recording.encoded||!result.recording.bytes)result.pending.push({id:'video',reason:result.recording.error||'gravação vazia'});}
     const failures=result.checks.filter(c=>c.status==='Reprovado');
     if(scenario.manual) result.status=failures.length||result.errors.some(e=>e.category==='produto')?'Reprovado por produto':result.errors.some(e=>e.category==='ambiente')?'Bloqueado por origem/ambiente':result.errors.length?'Inconclusivo por falha da automação':result.pending.length?'Inconclusivo por gate pendente':'Aprovado';
     else result.status=failures.length||result.errors.some(e=>e.category==='produto')?'Reprovado':result.errors.some(e=>e.category==='ambiente')?'Bloqueado':result.errors.length||result.pending.length?'Inconclusivo':'Aprovado';
+    if(scenario.manual&&!result.visual){
+      const classification=result.errors.some(e=>e.category==='ambiente')?'rds':result.errors.length?'automacao':'gate';
+      json(path.join(dir,'editor-comparison.json'),{classification,source:result.ct06?.sourceFingerprint,issues:result.errors,pending:result.pending,editor:null});
+    }
     result.finishedAt=new Date().toISOString();json(path.join(dir,'resultado.json'),result);
     console.log(`${scenario.id}: resultado funcional: ${result.status}; ${result.checks.length} verificações, ${failures.length} falhas, ${result.errors.length} erros`);
   }

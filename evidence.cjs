@@ -27,10 +27,22 @@ async function startRecording(directory, page) {
     async capture(name, sourcePage = page) {
       const image = path.join(directory, `${name}.png`);
       // Browser screenshot evita a falha GetCursorPos/access denied do desktop.
-      const result = await Promise.race([
-        sourcePage.screenshot({ path: image, fullPage: false, timeout: 10000 }),
-        new Promise((_,reject)=>setTimeout(()=>reject(new Error('SCREENSHOT_HARD_TIMEOUT_12S')),12000))
-      ]);
+      let timer;
+      try {
+        const png = await Promise.race([
+          sourcePage.screenshot({ fullPage: false, timeout: 10000 }),
+          new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('SCREENSHOT_HARD_TIMEOUT_12S')),12000);})
+        ]);
+        fs.writeFileSync(image, png);
+      } catch (error) {
+        // A API normal pode ficar esperando fontes; registrar a tela real via CDP.
+        const session = await sourcePage.context().newCDPSession(sourcePage);
+        try {
+          const {data} = await session.send('Page.captureScreenshot', {format:'png', captureBeyondViewport:false});
+          fs.writeFileSync(image, Buffer.from(data, 'base64'));
+          fs.appendFileSync(path.join(directory, 'screenshot-fallback.jsonl'), JSON.stringify({name, reason:error.message})+'\n');
+        } finally { await session.detach(); }
+      } finally { clearTimeout(timer); }
       return image;
     },
     async stop() {
